@@ -8,7 +8,7 @@
 // fetch and the pending-removal behaviour, where a member's delete of a live
 // event keeps the row visible so the portal doesn't pretend it has gone.
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { EventCategory, EventItem, Restaurant } from "@/lib/types";
 import { Badge, Callout } from "@/components/ui";
 import { RepeatField, type RepeatValue } from "@/components/repeat-field";
@@ -20,6 +20,7 @@ import {
   TextField,
 } from "@/components/portal/form";
 import { SaveMessage, useSave } from "@/components/portal/business-save";
+import { Modal } from "@/components/portal/modal";
 import { attachmentPublicUrl } from "@/lib/events/attachment-refs";
 import { repeatSummary } from "@/lib/events/recurrence";
 
@@ -100,15 +101,6 @@ export function EventsForm({
     setAdoptedKey(prefill.key);
     setDraft({ ...prefill.draft, prefillKey: prefill.key, artworkRef: prefill.attachments?.[0] });
   }
-  const editorRef = useRef<HTMLDivElement>(null);
-  const openedFrom = draft?.prefillKey;
-  // A suggestion's editor can open far below the panel that launched it: bring it into view
-  // and put the caret in its first field. Only for prefill — "+ Add an event" is unchanged.
-  useEffect(() => {
-    if (!openedFrom) return;
-    editorRef.current?.scrollIntoView?.({ block: "start" });
-    editorRef.current?.querySelector<HTMLElement>("input")?.focus();
-  }, [openedFrom]);
   // Fetched deconfliction results, remembered with the date they answer for —
   // the visible list is derived, so a date change instantly clears stale hits.
   const [dayCheck, setDayCheck] = useState<{ date: string; events: EventItem[] }>({
@@ -170,6 +162,11 @@ export function EventsForm({
     (key: keyof EventDraft) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
       setDraft((d) => (d ? { ...d, [key]: e.target.value } : d));
+
+  function closeEditor() {
+    setDraft(null);
+    onCancel?.();
+  }
 
   function saveDraft(e: FormEvent) {
     e.preventDefault();
@@ -282,11 +279,17 @@ export function EventsForm({
         </ul>
       )}
 
-      {draft ? (
-        <div ref={editorRef} className="rounded-xl border border-border bg-surface-sunken p-4">
-          <p className="font-display text-lg font-semibold text-primary-deep">
-            {draft.id ? "Edit event" : "New event"}
-          </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="button" onClick={() => setDraft(blankDraft())}>
+          + Add an event
+        </Button>
+        {!draft && <SaveMessage message={eventSave.message} />}
+      </div>
+
+      {/* The editor is a popup (Mat, 2026-11-29): it used to open below the
+          list, out of sight when launched from a suggestion or a long list. */}
+      {draft && (
+        <Modal title={draft.id ? "Edit event" : "New event"} onClose={closeEditor}>
           {draft.note && <p className="mt-2 text-sm text-ink-soft">{draft.note}</p>}
           {draft.artworkRef && (
             <p className="mt-2 flex items-center gap-2 text-sm text-ink-soft">
@@ -382,27 +385,13 @@ export function EventsForm({
               <Button type="submit" pending={eventSave.busy}>
                 {draft.id ? "Save changes" : "Add event"}
               </Button>
-              <Button
-                variant="ghost"
-                type="button"
-                onClick={() => {
-                  setDraft(null);
-                  onCancel?.();
-                }}
-              >
+              <Button variant="ghost" type="button" onClick={closeEditor}>
                 Cancel
               </Button>
               <SaveMessage message={eventSave.message} />
             </div>
           </form>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" onClick={() => setDraft(blankDraft())}>
-            + Add an event
-          </Button>
-          <SaveMessage message={eventSave.message} />
-        </div>
+        </Modal>
       )}
     </FormSection>
   );
