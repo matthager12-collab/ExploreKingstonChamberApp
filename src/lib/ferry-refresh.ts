@@ -3,7 +3,7 @@
 // The two live ferry boards' shared answer to one question: "is what is on
 // screen still about TODAY?"
 //
-// Both boards (app/(site)/ferry/ferry-board.tsx and components/next-ferries.tsx)
+// Both boards (app/(site)/ferry/(board)/ferry-board.tsx and components/next-ferries.tsx)
 // poll /api/ferry/status on a 60s interval and re-fetch on visibilitychange.
 // That covers a visitor who tabs away and back. It does NOT cover the case this
 // module exists for, reported 2026-08-07: a laptop left open overnight with the

@@ -183,7 +183,7 @@ describe("the boarding-pass map's context pins", () => {
     // someone planning a trip, not someone parked in the line — food pins would
     // be clutter, and that page does not read the amenity store at all.
     const ferry = fs.readFileSync(
-      path.join(process.cwd(), "src", "app", "(site)", "ferry", "page.tsx"),
+      path.join(process.cwd(), "src", "app", "(site)", "ferry", "(board)", "page.tsx"),
       "utf8",
     );
     expect(ferry, "/ferry started passing pins to Sr104TrafficMap").toMatch(

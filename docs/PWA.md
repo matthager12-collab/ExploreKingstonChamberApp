@@ -41,7 +41,7 @@ call that decides internally whether the path is allowlisted.
 | 9 | Everything else same-origin `GET` (e.g. `/manifest.webmanifest`, `/geo/*.json`) | Not intercepted | — | — | n/a. `/manifest.webmanifest` *is* warmed into the static cache at install, but no fetch branch ever reads it back — §2 |
 
 **The amber ferry label has two wordings, and the difference is a promise.**
-Both boards (`src/app/(site)/ferry/ferry-board.tsx` and `src/components/next-ferries.tsx`)
+Both boards (`src/app/(site)/ferry/(board)/ferry-board.tsx` and `src/components/next-ferries.tsx`)
 carry the same `Stale = { at, reason }` state and the same two strings:
 
 - `reason: "offline"` — the fetch threw, or the worker handed back its stamped

@@ -51,7 +51,7 @@ import { HIDEABLE_PAGES } from "@/lib/page-visibility";
 const APP_ROOT = path.join("src", "app");
 
 const EXEMPT = new Set([
-  path.join(APP_ROOT, "(site)", "ferry", "page.tsx"),
+  path.join(APP_ROOT, "(site)", "ferry", "(board)", "page.tsx"),
   path.join(APP_ROOT, "(site)", "ferry", "plan", "page.tsx"),
   path.join(APP_ROOT, "(site)", "es", "page.tsx"),
 ]);

@@ -14,7 +14,8 @@
 // to a fail-closed page. This failed in CI the first time someone added a
 // well-meaning (site)/loading.tsx; this guard turns that server-suite failure
 // into an instant unit failure with the reason attached. The instant-nav
-// skeleton lives in a scoped segment instead: (site)/ferry. ((site)/(home)
+// skeletons live in scoped segments instead: (site)/ferry/(board) and
+// (site)/ferry/plan. ((site)/(home)
 // briefly had one too; removed 2026-08-01 — its ~250ms stream-delay cost on /
 // equaled the Lighthouse LCP floor margin exactly, and home's direct loads
 // never used it. See PR #131.)
@@ -106,7 +107,11 @@ describe("hidden-page 404 floor vs loading.tsx placement", () => {
     for (const p of [
       // (site)/(home)/loading.tsx was removed 2026-08-01 (PR #131): its
       // ~250ms stream delay on / equaled the Lighthouse LCP floor margin.
-      path.join("src", "app", "(site)", "ferry", "loading.tsx"),
+      // (site)/ferry/loading.tsx split in two on 2026-11-29: the /ferry
+      // boundary now sits BELOW the (board) layout, so the page header paints
+      // in the first HTML flush instead of waiting for the streamed reveal.
+      path.join("src", "app", "(site)", "ferry", "(board)", "loading.tsx"),
+      path.join("src", "app", "(site)", "ferry", "plan", "loading.tsx"),
     ]) {
       expect(fs.existsSync(path.join(process.cwd(), p)), `${p} is missing`).toBe(true);
     }
