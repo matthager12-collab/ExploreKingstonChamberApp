@@ -42,7 +42,7 @@ afterEach(() => {
   document.body.style.overflow = "";
 });
 
-const renderForm = () => render(<EventsForm initial={restaurant} initialEvents={[existing]} />);
+const renderForm = () => render(<EventsForm initial={restaurant} initialEvents={[existing]} today="2026-11-29" />);
 
 describe("event editor popup", () => {
   it("+ Add an event opens a named modal with the caret in Title, and locks page scroll", async () => {
@@ -96,5 +96,45 @@ describe("event editor popup", () => {
     within(dialog).getByRole("button", { name: "Cancel" }).focus();
     await user.tab();
     expect(within(dialog).getByRole("button", { name: "Close" })).toHaveFocus();
+  });
+});
+
+describe("past events archive automatically", () => {
+  const events: EventItem[] = [
+    { ...existing, id: "old", title: "Red Hot Friday", start: "2026-11-13T17:30" },
+    { ...existing, id: "next", title: "Quiz night", start: "2026-12-04T19:00" },
+    { ...existing, id: "series", title: "Piano Bar", start: "2026-11-13T18:30", rrule: "FREQ=WEEKLY;BYDAY=FR;UNTIL=20270101T075959Z" },
+  ];
+  const renderList = () =>
+    render(<EventsForm initial={restaurant} initialEvents={events} today="2026-11-29" />);
+
+  it("opens on Upcoming: a finished one-off is hidden, a running series is not", () => {
+    renderList();
+    expect(screen.getByRole("button", { name: "Upcoming (2)" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Quiz night")).toBeInTheDocument();
+    expect(screen.getByText("Piano Bar")).toBeInTheDocument();
+    expect(screen.queryByText("Red Hot Friday")).not.toBeInTheDocument();
+  });
+
+  it("Past shows the archived event with a Past badge; All shows everything", async () => {
+    const user = userEvent.setup();
+    renderList();
+    await user.click(screen.getByRole("button", { name: "Past (1)" }));
+    const row = screen.getByText("Red Hot Friday").closest("li")!;
+    expect(within(row).getByText("Past")).toBeInTheDocument();
+    expect(screen.queryByText("Quiz night")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "All (3)" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  it("search narrows the list and the counts", async () => {
+    const user = userEvent.setup();
+    renderList();
+    await user.type(screen.getByLabelText("Search your events"), "piano");
+    expect(screen.getByRole("button", { name: "Upcoming (1)" })).toBeInTheDocument();
+    expect(screen.queryByText("Quiz night")).not.toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Search your events"));
+    await user.type(screen.getByLabelText("Search your events"), "zzz");
+    expect(screen.getByText("No events match that search.")).toBeInTheDocument();
   });
 });

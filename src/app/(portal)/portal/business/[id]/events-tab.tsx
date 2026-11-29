@@ -16,6 +16,7 @@ export function EventsTab({
   initialDrafts,
   events,
   restaurant,
+  today,
 }: {
   ownerId: string;
   organizer: string;
@@ -23,6 +24,8 @@ export function EventsTab({
   initialDrafts: PanelDraft[];
   events: EventItem[];
   restaurant: Restaurant;
+  /** Pacific "YYYY-MM-DD"; decides which events are archived as past. */
+  today?: string;
 }) {
   const [drafts, setDrafts] = useState<PanelDraft[]>(initialDrafts);
   const [prefill, setPrefill] = useState<EventPrefill | null>(null);
@@ -64,6 +67,7 @@ export function EventsTab({
         key={events.map((e) => e.id).join(",")}
         initial={restaurant}
         initialEvents={events}
+        today={today}
         prefill={prefill}
         onSaved={(e, key) => void saved(e, key)}
         onCancel={() => setPrefill(null)}

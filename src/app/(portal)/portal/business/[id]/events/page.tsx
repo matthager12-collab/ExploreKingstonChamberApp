@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { similarForDrafts } from "@/lib/events/member-page-similar";
 import { getEventsForOwner } from "@/lib/stores/event-store";
+import { todayPacific } from "@/lib/time";
 import {
   getEventPage,
   listNewDrafts,
@@ -44,6 +45,7 @@ export default async function BusinessEventsPage({
 
   return (
     <EventsTab
+      today={todayPacific()}
       ownerId={id}
       organizer={record.restaurant.name}
       initialPage={

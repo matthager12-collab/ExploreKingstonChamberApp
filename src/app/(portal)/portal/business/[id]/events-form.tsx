@@ -23,6 +23,14 @@ import { SaveMessage, useSave } from "@/components/portal/business-save";
 import { Modal } from "@/components/portal/modal";
 import { attachmentPublicUrl } from "@/lib/events/attachment-refs";
 import { repeatSummary } from "@/lib/events/recurrence";
+import { filterEvents, isPastEvent, type EventFilter } from "@/lib/events/event-archive";
+import { todayPacific } from "@/lib/time";
+
+const FILTERS: { id: EventFilter; label: string }[] = [
+  { id: "upcoming", label: "Upcoming" },
+  { id: "past", label: "Past" },
+  { id: "all", label: "All" },
+];
 
 const CATEGORIES: EventCategory[] = [
   "festival",
@@ -83,6 +91,7 @@ export function EventsForm({
   prefill,
   onSaved,
   onCancel,
+  today: todayProp,
 }: {
   initial: Restaurant;
   initialEvents: EventItem[];
@@ -91,8 +100,21 @@ export function EventsForm({
   onSaved?: (event: EventItem, prefillKey: string | undefined) => void;
   /** Called when the member closes the editor without saving. */
   onCancel?: () => void;
+  /** Pacific "YYYY-MM-DD" that decides what counts as past; from the server
+   *  so its render and the browser's agree. Defaults to today. */
+  today?: string;
 }) {
   const [events, setEvents] = useState<EventItem[]>(initialEvents);
+  const [today] = useState(() => todayProp ?? todayPacific());
+  // Past events archive themselves: the list opens on Upcoming.
+  const [filter, setFilter] = useState<EventFilter>("upcoming");
+  const [query, setQuery] = useState("");
+  const shown = filterEvents(events, filter, today, query);
+  const counts = {
+    upcoming: filterEvents(events, "upcoming", today, query).length,
+    past: filterEvents(events, "past", today, query).length,
+    all: filterEvents(events, "all", today, query).length,
+  };
   const [draft, setDraft] = useState<EventDraft | null>(null);
   // Adopt a new prefill during render (React's "adjust state when a prop changes"):
   // an effect would paint the empty editor first.
@@ -245,17 +267,70 @@ export function EventsForm({
       )}
 
       {events.length > 0 && (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div role="group" aria-label="Show events" className="flex flex-wrap gap-2">
+            {FILTERS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={filter === f.id}
+                onClick={() => setFilter(f.id)}
+                className={`min-h-11 rounded-full border px-4 py-2 text-sm font-semibold ${
+                  filter === f.id
+                    ? "border-primary-deep bg-primary-deep text-white"
+                    : "border-border-strong bg-white text-ink hover:bg-surface-sunken"
+                }`}
+              >
+                {f.label} ({counts[f.id]})
+              </button>
+            ))}
+          </div>
+          <div className="sm:w-64">
+            <TextField
+              label="Search your events"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Title or venue"
+            />
+          </div>
+        </div>
+      )}
+
+      {events.length > 0 && filter !== "upcoming" && (
+        <p className="text-sm text-ink-soft">
+          Past events are archived automatically the day after they end. A repeating event stays
+          under Upcoming until its last date.
+        </p>
+      )}
+
+      {events.length > 0 && shown.length === 0 && (
+        <p className="text-ink-soft">
+          {query.trim()
+            ? "No events match that search."
+            : filter === "upcoming"
+              ? "Nothing coming up. Past events are under Past."
+              : "No past events yet."}
+        </p>
+      )}
+
+      {shown.length > 0 && (
         <ul className="flex flex-col gap-2">
-          {events.map((ev) => (
+          {shown.map((ev) => {
+            const past = isPastEvent(ev, today);
+            return (
             <li
               key={ev.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4"
+              className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4 ${
+                past ? "bg-surface-sunken" : ""
+              }`}
             >
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-semibold text-primary-deep">{ev.title}</p>
                   <Badge tone="teal">{ev.category}</Badge>
                   {ev.rrule && <Badge tone="coral">Repeats</Badge>}
+                  {past && <Badge tone="sand">Past</Badge>}
                 </div>
                 <p className="mt-0.5 text-sm text-ink-soft">
                   {ev.rrule ? `Starts ${fmtEventDate(ev.start)}` : fmtEventDate(ev.start)} · {ev.venue}
@@ -275,7 +350,8 @@ export function EventsForm({
                 </Button>
               </div>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
 

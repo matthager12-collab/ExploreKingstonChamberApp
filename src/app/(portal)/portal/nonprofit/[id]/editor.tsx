@@ -8,6 +8,7 @@
 //      shows what else is already on the town calendar, before committing.
 // All writes are re-validated server-side; this UI is just the friendly face.
 
+import { isPastEvent } from "@/lib/events/event-archive";
 import {
   useEffect,
   useState,
@@ -547,8 +548,9 @@ function EventsSection({
   const [notice, setNotice] = useState<string | null>(null);
 
   const sorted = [...events].sort((a, b) => a.start.localeCompare(b.start));
-  const upcoming = sorted.filter((e) => e.start.slice(0, 10) >= today);
-  const past = sorted.filter((e) => e.start.slice(0, 10) < today).reverse();
+  // A repeating series stays upcoming until its last date (event-archive.ts).
+  const upcoming = sorted.filter((e) => !isPastEvent(e, today));
+  const past = sorted.filter((e) => isPastEvent(e, today)).reverse();
 
   async function remove(ev: EventItem) {
     if (!window.confirm(`Delete "${ev.title}"? This removes it from the public calendar.`))
