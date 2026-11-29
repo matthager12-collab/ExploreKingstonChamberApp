@@ -226,8 +226,8 @@ export function EventsForm({
           pending?: boolean;
         };
         if (!res.ok) throw new Error(data.error ?? "Delete failed");
-        // A member removal of a live event holds for review — keep it in the
-        // list so the portal doesn't pretend it's already gone.
+        // Owners delete directly now (2026-11-29); `pending` is kept only
+        // so an older server response can't make the row vanish early.
         if (!data.pending) setEvents((prev) => prev.filter((x) => x.id !== ev.id));
         return Boolean(data.pending);
       },

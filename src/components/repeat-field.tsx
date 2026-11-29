@@ -94,6 +94,11 @@ export function RepeatField({
 
   function emit(next: RepeatPreset, nextExdates: string[] = exdates) {
     const rrule = presetToRRule(next) ?? undefined;
+    // A skipped date outside the series' new period is gone from the series
+    // anyway; keeping it would list it under "Skipped" and bring it back if
+    // the last date were ever pushed out again.
+    const until = next.kind !== "none" ? next.until : undefined;
+    if (until) nextExdates = nextExdates.filter((x) => pacificDateKey(x) <= until);
     // Dropping the repeat drops its skipped dates with it — an exdate with no
     // series to subtract from is invisible clutter that would come back to
     // life if the series were ever re-enabled.

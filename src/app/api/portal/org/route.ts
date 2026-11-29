@@ -10,14 +10,11 @@
 
 import { randomBytes } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { can, getOrg, getSessionUser } from "@/lib/auth";
+import { can, getSessionUser } from "@/lib/auth";
 import { getCharity, saveCharity } from "@/lib/stores/charity-store";
 import {
   holdEditProposal,
-  holdNewRecord,
-  requestTakedown,
-  updatePendingRecord,
-  withdrawPendingRecord,
+  settleOpenModeration,
 } from "@/lib/moderation";
 import { RecordValidationError } from "@/lib/db/store-schemas";
 import { deleteEvent, getEventAdmin, saveEvent } from "@/lib/stores/event-store";
@@ -148,7 +145,8 @@ export async function POST(request: NextRequest) {
     // overwriting — a client-sent id is never trusted on its own. Any-status
     // lookup (E08) so an org can still fix its own pending submission.
     let id: string;
-    let storedStatus: "live" | "pending" | "other" | "none" = "none";
+    // A record the Chamber hid or rejected stays that way when its owner edits it.
+    let keptStatus: "draft" | "hidden" | "rejected" | undefined;
     if (typeof ev.id === "string" && ev.id) {
       const current = await getEventAdmin(ev.id);
       if (!current) return NextResponse.json({ error: "event not found" }, { status: 404 });
@@ -156,8 +154,9 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "not allowed to edit this event" }, { status: 403 });
       }
       id = current.id;
-      storedStatus =
-        current.status === "live" ? "live" : current.status === "pending" ? "pending" : "other";
+      if (current.status === "draft" || current.status === "hidden" || current.status === "rejected") {
+        keptStatus = current.status;
+      }
     } else {
       id = slugId(title);
     }
@@ -180,43 +179,25 @@ export async function POST(request: NextRequest) {
       charityId: orgId,
       ownerId: orgId,
     };
-    // MODERATION FLOOR (E08): member writes hold for Chamber review; admin
-    // writes publish directly (see src/lib/moderation.ts).
-    //
-    // E12 delta (FR-EVT-04 / M-05-03): a trustedAutoPublish org's creates
-    // AND edits publish directly too (audit-rowed) — the ONE bypass, applied
-    // to BOTH event write paths identically (this route and
-    // /api/portal/events). Everyone else keeps the exact E08 behavior.
+    // NO MODERATION for member events (Mat, 2026-11-29), the same rule as
+    // /api/portal/events: an org posting its own event publishes it. Only
+    // community-suggested events hold for Chamber review.
     const isAdmin = user.role === "admin";
-    const trusted =
-      !isAdmin &&
-      user.orgId !== null &&
-      (await getOrg(user.orgId))?.trustedAutoPublish === true;
     try {
-      if (isAdmin || trusted) {
-        await saveEvent(record, {
-          actor: user.email,
-          source: isAdmin ? "admin" : "portal",
-          ...(user.orgId ? { ownerOrgId: user.orgId } : {}),
-        });
-      } else if (storedStatus === "none") {
-        await holdNewRecord("events", record, record.title, user);
-      } else if (storedStatus === "pending") {
-        await updatePendingRecord("events", record, record.title, user);
-      } else {
-        await holdEditProposal("events", record, record.title, user);
-      }
+      await saveEvent(record, {
+        actor: user.email,
+        source: isAdmin ? "admin" : "portal",
+        ...(user.orgId ? { ownerOrgId: user.orgId } : {}),
+        ...(keptStatus && !isAdmin ? { status: keptStatus } : {}),
+      });
+      if (typeof ev.id === "string" && ev.id) await settleOpenModeration("events", record.id, user);
     } catch (err) {
       if (err instanceof RecordValidationError) {
         return NextResponse.json({ error: err.message }, { status: 400 });
       }
       throw err;
     }
-    return NextResponse.json(
-      isAdmin || trusted
-        ? { ok: true, event: record }
-        : { ok: true, event: record, pending: true },
-    );
+    return NextResponse.json({ ok: true, event: record });
   }
 
   if (body.action === "deleteEvent") {
@@ -227,17 +208,10 @@ export async function POST(request: NextRequest) {
     if (!can(user, "edit-record", current.ownerId ?? current.charityId ?? "")) {
       return NextResponse.json({ error: "not allowed to delete this event" }, { status: 403 });
     }
-    // MODERATION FLOOR (E08): member removal of a live event holds for
-    // review; withdrawing their own pending submission is immediate.
+    // Owners remove their own events directly (2026-11-29), like admins.
     try {
-      if (user.role === "admin") {
-        await deleteEvent(id, { actor: user.email, source: "admin" });
-      } else if (current.status === "pending") {
-        await withdrawPendingRecord("events", id, user);
-      } else {
-        await requestTakedown("events", id, current.title, user);
-        return NextResponse.json({ ok: true, pending: true });
-      }
+      await deleteEvent(id, { actor: user.email, source: user.role === "admin" ? "admin" : "portal" });
+      await settleOpenModeration("events", id, user);
     } catch (err) {
       if (err instanceof RecordValidationError) {
         return NextResponse.json({ error: err.message }, { status: 400 });

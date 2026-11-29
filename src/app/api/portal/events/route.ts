@@ -6,15 +6,14 @@
 //      including X's own pending submissions (status surfaced).
 // POST                                 — auth (optional attachments: one draft-artwork ref of this owner): create/update an event whose
 //      ownerId ∈ user.linkedIds (or admin). New events get a slug+random id.
-//      MODERATION (E08): member writes hold for Chamber review — see
-//      src/lib/moderation.ts; admin writes publish directly.
+//      Member and admin writes publish directly (2026-11-29); only
+//      community-suggested events (/api/events/suggest) hold for review.
 // DELETE ?id=X                         — auth: load the event, check can(…, "edit-record")
-//      against its stored ownerId. Admin → tombstone now; member → takedown
-//      request (live) or immediate withdrawal (their own pending record).
+//      against its stored ownerId, then tombstone it.
 
 import { randomBytes } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { can, getOrg, getSessionUser } from "@/lib/auth";
+import { can, getSessionUser } from "@/lib/auth";
 import { isTrustedBlobUrl } from "@/lib/blob-store";
 import { isStoredBlobRef } from "@/lib/events/attachment-refs";
 import { getAttachmentAbsolutePath } from "@/lib/events/attachment-store";
@@ -30,13 +29,7 @@ import {
 } from "@/lib/stores/event-store";
 import { ownerHasDraftArtwork, releaseDraftArtwork } from "@/lib/stores/member-event-page-store";
 import { getUnifiedCalendarEnabled } from "@/lib/stores/unified-calendar-store";
-import {
-  holdEditProposal,
-  holdNewRecord,
-  requestTakedown,
-  updatePendingRecord,
-  withdrawPendingRecord,
-} from "@/lib/moderation";
+import { settleOpenModeration } from "@/lib/moderation";
 import { RecordValidationError } from "@/lib/db/store-schemas";
 import { normalizeEventTimestamp } from "@/lib/time";
 import { EVENT_CATEGORIES, type EventCategory, type EventItem } from "@/lib/types";
@@ -193,7 +186,9 @@ export async function POST(request: NextRequest) {
   }
 
   let event: EventItem;
-  let storedStatus: "live" | "pending" | "other" | "none" = "none";
+  // A record the Chamber hid or rejected stays that way when its owner edits
+  // it; everything else (new, pending, live) is published by the save.
+  let keptStatus: "draft" | "hidden" | "rejected" | undefined;
   if (typeof body.id === "string" && body.id) {
     // Update: the STORED event's owner decides who may touch it — never trust
     // the client-sent id alone. Any-status lookup so a member can still fix
@@ -203,11 +198,10 @@ export async function POST(request: NextRequest) {
     if (!can(user, "edit-record", existing.ownerId ?? "")) {
       return NextResponse.json({ error: "You don't manage that event" }, { status: 403 });
     }
-    storedStatus =
-      existing.status === "live" ? "live" : existing.status === "pending" ? "pending" : "other";
     // `status` is record metadata, not part of the event doc — strip it
     // before building the proposal so it never lands inside the stored doc.
-    const { status: _status, ...existingDoc } = existing;
+    const { status, ...existingDoc } = existing;
+    if (status === "draft" || status === "hidden" || status === "rejected") keptStatus = status;
     event = {
       ...existingDoc,
       title,
@@ -242,35 +236,19 @@ export async function POST(request: NextRequest) {
     };
   }
 
-  // MODERATION FLOOR (E08): admin saves publish directly; member writes hold
-  // for Chamber review — new records land as 'pending' (publicly invisible),
-  // edits of live records ride the worklist payload so the live record is
-  // never touched, and edits of their own pending records update in place.
-  //
-  // E12 delta (FR-EVT-04 / M-05-03): an org the Chamber marked
-  // trustedAutoPublish is the ONE bypass — its creates AND edits publish
-  // directly (audit-rowed via the writeRecord choke point), same as admin.
-  // Everyone else keeps the exact E08 behavior.
+  // NO MODERATION for member events (Mat, 2026-11-29): a business posting its
+  // own event publishes it, same as an admin. Only community-suggested events
+  // (/api/events/suggest) hold for Chamber review. Every write is still
+  // audit-rowed through the writeRecord choke point.
   const isAdmin = user.role === "admin";
-  const trusted =
-    !isAdmin &&
-    user.orgId !== null &&
-    (await getOrg(user.orgId))?.trustedAutoPublish === true;
   try {
-    if (isAdmin || trusted) {
-      await saveEvent(event, {
-        actor: user.email,
-        source: isAdmin ? "admin" : "portal",
-        ...(user.orgId ? { ownerOrgId: user.orgId } : {}),
-      });
-    } else if (storedStatus === "none") {
-      await holdNewRecord("events", event, event.title, user);
-    } else if (storedStatus === "pending") {
-      await updatePendingRecord("events", event, event.title, user);
-    } else {
-      // Live (or seed/hidden) record: propose, never mutate.
-      await holdEditProposal("events", event, event.title, user);
-    }
+    await saveEvent(event, {
+      actor: user.email,
+      source: isAdmin ? "admin" : "portal",
+      ...(user.orgId ? { ownerOrgId: user.orgId } : {}),
+      ...(keptStatus && !isAdmin ? { status: keptStatus } : {}),
+    });
+    if (typeof body.id === "string" && body.id) await settleOpenModeration("events", event.id, user);
   } catch (err) {
     if (err instanceof RecordValidationError) {
       return NextResponse.json({ error: err.message }, { status: 400 });
@@ -280,9 +258,7 @@ export async function POST(request: NextRequest) {
   // The event now holds the file: detach it from the draft, so dismissing or
   // retiring that draft can never delete an artwork a saved event uses.
   if (attachments) await releaseDraftArtwork(ownerId, attachments[0]);
-  return NextResponse.json(
-    isAdmin || trusted ? { ok: true, event } : { ok: true, event, pending: true },
-  );
+  return NextResponse.json({ ok: true, event });
 }
 
 export async function DELETE(request: NextRequest) {
@@ -298,18 +274,10 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: "You don't manage that event" }, { status: 403 });
   }
 
-  // MODERATION FLOOR (E08): removing a live record changes public content,
-  // so member deletes hold for review; withdrawing their own pending
-  // submission is immediate (it was never public). Admin deletes are direct.
+  // Owners remove their own events directly (2026-11-29), like admins.
   try {
-    if (user.role === "admin") {
-      await deleteEvent(id, { actor: user.email, source: "admin" });
-    } else if (existing.status === "pending") {
-      await withdrawPendingRecord("events", id, user);
-    } else {
-      await requestTakedown("events", id, existing.title, user);
-      return NextResponse.json({ ok: true, pending: true });
-    }
+    await deleteEvent(id, { actor: user.email, source: user.role === "admin" ? "admin" : "portal" });
+    await settleOpenModeration("events", id, user);
   } catch (err) {
     if (err instanceof RecordValidationError) {
       return NextResponse.json({ error: err.message }, { status: 400 });

@@ -98,6 +98,22 @@ async function findActiveModerationItem(
   return open.find((i) => i.subjectId === id);
 }
 
+/** Close whatever moderation item is still open for a record its owner just
+ *  wrote or removed directly. Member events stopped holding for review on
+ *  2026-11-29 (Mat: only community-suggested events need the Chamber), so a
+ *  'new', 'edit' or 'takedown' item left over from the old flow has nothing
+ *  left to review — and approving a stale 'edit' would overwrite the member's
+ *  newer save. */
+export async function settleOpenModeration(store: string, id: string, user: Actor): Promise<void> {
+  const item = await findActiveModerationItem(store, id);
+  if (!item) return;
+  await dismissItem(
+    item.id,
+    { note: "Saved directly by the owner", resolvedBy: user.id },
+    { actor: user.email, source: "portal" },
+  );
+}
+
 /* ------------------------------- producers ------------------------------- */
 
 /** E12 public suggest intake (M-05-03 / FR-EVT-04): an ANONYMOUS submission
