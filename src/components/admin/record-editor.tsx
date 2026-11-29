@@ -435,6 +435,7 @@ export function RecordEditor({
                 {isSeed(r.id) ? "Seed" : "Custom"}
               </Badge>
               {Boolean(r.hidden) && <Badge tone="sand">Hidden</Badge>}
+              {typeof r.rrule === "string" && r.rrule !== "" && <Badge tone="teal">Repeats</Badge>}
               <span className="text-xs text-ink-soft">{r.id}</span>
               <button
                 onClick={() => edit(r)}

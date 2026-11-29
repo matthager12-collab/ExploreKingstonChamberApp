@@ -75,6 +75,9 @@ export interface NormalizedEvent {
   externalId: string;
   /** Raw RRULE value (series-level only; expansion strips it). */
   rrule?: string;
+  /** On an EXPANDED occurrence: the rule of the series it came from. Display
+   *  only ("Repeats every Friday"); never re-expanded, never sent to feeds. */
+  seriesRrule?: string;
   /** EXDATE instants (ISO) — occurrences removed from the series. */
   exdates?: string[];
   /** RECURRENCE-ID original-occurrence instant (ISO) — this event overrides

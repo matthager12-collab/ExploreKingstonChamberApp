@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { similarForDrafts } from "@/lib/events/member-page-similar";
 import { getEventsForOwner } from "@/lib/stores/event-store";
 import {
   getEventPage,
@@ -39,6 +40,7 @@ export default async function BusinessEventsPage({
     getEventPage(id),
     listNewDrafts(id),
   ]);
+  const similar = await similarForDrafts(id, drafts);
 
   return (
     <EventsTab
@@ -65,6 +67,7 @@ export default async function BusinessEventsPage({
         ticketUrl: d.ticketUrl,
         artworkRef: d.artworkRef,
         timeMissing: d.timeMissing,
+        similarTo: similar.get(d.id) ?? null,
       }))}
       events={events}
       restaurant={record.restaurant}

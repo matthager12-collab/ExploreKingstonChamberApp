@@ -201,3 +201,34 @@ describe("Edit a suggested event", () => {
     expect(screen.getByRole("button", { name: "Dismiss Fiddle night" })).toBeInTheDocument();
   });
 });
+
+describe("Possible duplicate suggestions", () => {
+  const similar = { id: "fiddle-1", title: "Fiddle Night", start: "2099-01-05T19:00:00-08:00" };
+
+  it("asks before publishing: no Publish button until the member answers", async () => {
+    const user = userEvent.setup();
+    renderTab([draft({ similarTo: similar })]);
+    expect(screen.getByText("Is this a duplicate?")).toBeInTheDocument();
+    expect(screen.getByText("Fiddle Night")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Publish Fiddle night" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "No, Fiddle night is a different event" }));
+    expect(screen.queryByText("Is this a duplicate?")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Publish Fiddle night" })).toBeEnabled();
+  });
+
+  it("'Yes' dismisses the suggestion and publishes nothing", async () => {
+    const user = userEvent.setup();
+    renderTab([draft({ similarTo: similar })]);
+    await user.click(screen.getByRole("button", { name: "Yes, Fiddle night is a duplicate. Dismiss it" }));
+    await waitFor(() => expect(screen.getByText('Dismissed "Fiddle night" as a duplicate.')).toBeInTheDocument());
+    expect(calls.some((c) => c.body?.action === "dismiss" && c.body?.draftId === "d1")).toBe(true);
+    expect(eventPosts()).toHaveLength(0);
+  });
+
+  it("a suggestion with no match keeps one-click Publish", () => {
+    renderTab([draft({ similarTo: null })]);
+    expect(screen.queryByText("Is this a duplicate?")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Publish Fiddle night" })).toBeInTheDocument();
+  });
+});

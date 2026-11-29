@@ -340,7 +340,7 @@ const CANDIDATE_MIN_SCORE = 0.4;
 
 /** Jaccard overlap of the normalized title token SETS. Fine for ranking a
  *  review list; too blunt to merge on (see the containment note up top). */
-function titleOverlap(a: string, b: string): number {
+export function titleOverlap(a: string, b: string): number {
   const ta = new Set(normalizeTitle(a).split(" ").filter(Boolean));
   const tb = new Set(normalizeTitle(b).split(" ").filter(Boolean));
   if (ta.size === 0 || tb.size === 0) return 0;

@@ -38,7 +38,7 @@ export default async function ManageOrgPage({
   const intro =
     user.role === "admin"
       ? "Your profile, volunteer shifts, and events — changes go live on the site the moment you save."
-      : "Your profile, volunteer shifts, and events — changes are submitted for a quick Chamber review and go live once approved.";
+      : "Profile and volunteer shift changes are submitted for a quick Chamber review and go live once approved. Events go on the town calendar the moment you save.";
 
   return (
     <PortalPage

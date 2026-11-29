@@ -27,6 +27,7 @@ import { restaurants as restaurantSeed } from "@/lib/data/restaurants";
 import { webcams as webcamSeed } from "@/lib/data/webcams";
 import {
   approveModerationItem,
+  holdNewRecord,
   rejectModerationItem,
   takedownLiveRecord,
 } from "@/lib/moderation";
@@ -306,46 +307,26 @@ describe("(b) member writes: no live-content change + exactly one open moderatio
     ).toBe("A better description, pending review");
   });
 
-  it("events POST (create): stored as pending, invisible everywhere public, one open 'new' item", async () => {
+  // Member events publish directly (Mat, 2026-11-29): only community-suggested
+  // events hold for review. These pin the NEW behavior.
+  it("events POST (create): a member's event publishes directly, no moderation item", async () => {
     asMember("owner-biz");
     const res = await eventsPOST(
       jsonReq("/api/portal/events", "POST", {
         ownerId: "owner-biz",
-        title: "Members Night",
+        title: "Members Direct Night",
         start: "2027-07-01T18:00",
         category: "community",
       }),
     );
     expect(res.status).toBe(200);
     const { event, pending } = await res.json();
-    expect(pending).toBe(true);
-
-    expect((await getEvents()).map((e) => e.id)).not.toContain(event.id);
-    const stored = await readRecords<{ id: string }>("events", { statuses: ["pending"] });
-    expect(stored.map((r) => r.id)).toContain(event.id);
-
-    const items = await openModeration("events");
-    expect(items.filter((i) => i.subjectId === event.id)).toHaveLength(1);
-    expect(items.find((i) => i.subjectId === event.id)?.payload).toMatchObject({ kind: "new" });
-
-    // Public deconfliction lookup must not leak it either.
-    const onDate = await eventsGET(
-      new NextRequest("http://localhost/api/portal/events?onDate=2027-07-01"),
-    );
-    const onDateJson = await onDate.json();
-    expect((onDateJson.events as { id: string }[]).map((e) => e.id)).not.toContain(event.id);
-
-    // Nor the public feed (JSON and ICS) — the embed rides the JSON feed.
-    const feed = await feedsEventsGET(new NextRequest("http://localhost/api/feeds/events"));
-    const feedJson = await feed.json();
-    expect((feedJson.events as { id: string }[]).map((e) => e.id)).not.toContain(event.id);
-    const ics = await feedsEventsGET(
-      new NextRequest("http://localhost/api/feeds/events?format=ics"),
-    );
-    expect(await ics.text()).not.toContain(event.id);
+    expect(pending).toBeUndefined();
+    expect((await getEvents()).map((e) => e.id)).toContain(event.id);
+    expect((await openModeration("events")).filter((i) => i.subjectId === event.id)).toHaveLength(0);
   });
 
-  it("events POST (edit of a live event): live version keeps serving; proposal rides the item", async () => {
+  it("events POST (edit of a live event): the member's change is live at once", async () => {
     asAdmin();
     const created = await eventsPOST(
       jsonReq("/api/portal/events", "POST", {
@@ -356,7 +337,6 @@ describe("(b) member writes: no live-content change + exactly one open moderatio
       }),
     );
     const liveEvent = (await created.json()).event as { id: string; title: string };
-    expect((await getEvents()).map((e) => e.id)).toContain(liveEvent.id);
 
     asMember("owner-biz");
     const res = await eventsPOST(
@@ -368,14 +348,59 @@ describe("(b) member writes: no live-content change + exactly one open moderatio
         category: "music",
       }),
     );
-    expect((await res.json()).pending).toBe(true);
+    expect((await res.json()).pending).toBeUndefined();
+    expect((await getEvents()).find((e) => e.id === liveEvent.id)?.title).toBe("Live Concert (new name)");
+    expect((await openModeration("events")).filter((i) => i.subjectId === liveEvent.id)).toHaveLength(0);
+  });
 
-    const publicNow = (await getEvents()).find((e) => e.id === liveEvent.id);
-    expect(publicNow?.title).toBe("Live Concert");
+  it("events POST: saving a record that still has an old open item closes that item", async () => {
+    asMember("owner-biz");
+    const held = {
+      id: "old-flow-pending",
+      title: "Old Flow Event",
+      start: "2027-07-09T18:00:00-07:00",
+      venue: "Here",
+      description: "",
+      category: "community" as const,
+      organizer: "Biz",
+      ownerId: "owner-biz",
+    };
+    await holdNewRecord("events", held, held.title, { id: "member-owner-biz", email: "m@example.com" });
+    expect((await openModeration("events")).filter((i) => i.subjectId === held.id)).toHaveLength(1);
 
-    const item = (await openModeration("events")).find((i) => i.subjectId === liveEvent.id);
-    expect(item?.payload).toMatchObject({ kind: "edit" });
-    expect((item?.payload.proposed as { title: string }).title).toBe("Live Concert (new name)");
+    const res = await eventsPOST(
+      jsonReq("/api/portal/events", "POST", {
+        id: held.id,
+        ownerId: "owner-biz",
+        title: "Old Flow Event",
+        start: "2027-07-09T18:00",
+        category: "community",
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect((await getEvents()).map((e) => e.id)).toContain(held.id);
+    expect((await openModeration("events")).filter((i) => i.subjectId === held.id)).toHaveLength(0);
+  });
+
+  it("events POST: a member edit of a Chamber-hidden event keeps it hidden", async () => {
+    asAdmin();
+    await writeRecord(
+      "events",
+      { id: "hidden-ev", title: "Hidden", start: "2027-07-10T18:00:00-07:00", venue: "v", description: "", category: "community", organizer: "o", ownerId: "owner-biz" },
+      { status: "hidden" },
+    );
+    asMember("owner-biz");
+    await eventsPOST(
+      jsonReq("/api/portal/events", "POST", {
+        id: "hidden-ev",
+        ownerId: "owner-biz",
+        title: "Hidden (renamed)",
+        start: "2027-07-10T18:00",
+        category: "community",
+      }),
+    );
+    expect((await getEvents()).map((e) => e.id)).not.toContain("hidden-ev");
+    expect((await getEventsAdmin()).find((e) => e.id === "hidden-ev")?.status).toBe("hidden");
   });
 
   it("org PUT: live charity untouched; open 'edit' item holds the proposal", async () => {
@@ -391,9 +416,7 @@ describe("(b) member writes: no live-content change + exactly one open moderatio
     expect((item?.payload.proposed as { mission: string }).mission).toBe("A bolder mission");
   });
 
-  it("org POST saveEvent: nonprofit event lands pending with one open item", async () => {
-    asMember("org-np");
-    // The org must exist (live) for the route's lookup.
+  it("org POST saveEvent: a nonprofit's event publishes directly", async () => {
     asAdmin();
     await writeRecord("charities", { id: "org-np", name: "Nonprofit X" }, { status: "live" });
     asMember("org-np");
@@ -402,7 +425,7 @@ describe("(b) member writes: no live-content change + exactly one open moderatio
         action: "saveEvent",
         orgId: "org-np",
         event: {
-          title: "Charity Gala",
+          title: "Charity Gala Direct",
           date: "2027-07-03",
           startTime: "18:00",
           venue: "Community Hall",
@@ -411,11 +434,9 @@ describe("(b) member writes: no live-content change + exactly one open moderatio
     );
     expect(res.status).toBe(200);
     const { event, pending } = await res.json();
-    expect(pending).toBe(true);
-    expect((await getEvents()).map((e) => e.id)).not.toContain(event.id);
-    expect((await openModeration("events")).filter((i) => i.subjectId === event.id)).toHaveLength(
-      1,
-    );
+    expect(pending).toBeUndefined();
+    expect((await getEvents()).map((e) => e.id)).toContain(event.id);
+    expect((await openModeration("events")).filter((i) => i.subjectId === event.id)).toHaveLength(0);
   });
 
   it("needs POST create holds; slots stepper on a LIVE shift writes directly (documented exception, 2026-07-20)", async () => {
@@ -489,7 +510,7 @@ describe("(b) member writes: no live-content change + exactly one open moderatio
     ).toBe("hidden");
   });
 
-  it("events DELETE: member removal of a live event holds; their own pending event withdraws", async () => {
+  it("events DELETE: a member removes their own live event directly", async () => {
     asAdmin();
     const created = await eventsPOST(
       jsonReq("/api/portal/events", "POST", {
@@ -507,32 +528,27 @@ describe("(b) member writes: no live-content change + exactly one open moderatio
         method: "DELETE",
       }),
     );
-    expect((await del.json()).pending).toBe(true);
-    expect((await getEvents()).map((e) => e.id)).toContain(liveEvent.id);
-    const item = (await openModeration("events")).find((i) => i.subjectId === liveEvent.id);
-    expect(item?.payload).toMatchObject({ kind: "takedown" });
+    const out = await del.json();
+    expect(out.ok).toBe(true);
+    expect(out.pending).toBeUndefined();
+    expect((await getEvents()).map((e) => e.id)).not.toContain(liveEvent.id);
+    expect((await openModeration("events")).filter((i) => i.subjectId === liveEvent.id)).toHaveLength(0);
+  });
 
-    // Their own pending record: withdrawal is immediate and dismisses the item.
-    const pendingRes = await eventsPOST(
-      jsonReq("/api/portal/events", "POST", {
-        ownerId: "owner-biz",
-        title: "Withdrawn Event",
-        start: "2027-07-07T12:00",
-        category: "community",
-      }),
-    );
-    const pendingEvent = (await pendingRes.json()).event as { id: string };
-    const withdraw = await eventsDELETE(
-      new NextRequest(`http://localhost/api/portal/events?id=${pendingEvent.id}`, {
-        method: "DELETE",
-      }),
-    );
-    expect((await withdraw.json()).ok).toBe(true);
-    const pendingRows = await readRecords<{ id: string; _deleted?: boolean }>("events");
-    expect(pendingRows.find((r) => r.id === pendingEvent.id)?._deleted).toBe(true);
-    expect(
-      (await openModeration("events")).filter((i) => i.subjectId === pendingEvent.id),
-    ).toHaveLength(0);
+  // The pending events the (c) resolutions below act on. Member events no
+  // longer hold, so these stand in for community-suggested submissions.
+  it("community-style holds still land pending (fixtures for (c))", async () => {
+    const actor = { id: "community", email: "public" };
+    for (const [id, title] of [["members-night", "Members Night"], ["charity-gala", "Charity Gala"]]) {
+      await holdNewRecord(
+        "events",
+        { id, title, start: "2027-07-01T18:00:00-07:00", venue: "Hall", description: "", category: "community", organizer: "X" },
+        title,
+        actor,
+      );
+    }
+    expect((await getEvents()).map((e) => e.id)).not.toContain("members-night");
+    expect((await openModeration("events")).filter((i) => i.subjectLabel === "Members Night")).toHaveLength(1);
   });
 });
 

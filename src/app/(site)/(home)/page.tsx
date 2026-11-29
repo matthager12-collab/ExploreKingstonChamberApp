@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import { Satisfy } from "next/font/google";
+import localFont from "next/font/local";
 import Link from "next/link";
 import { getForecast } from "@/lib/weather";
 import { getTodaysTides } from "@/lib/tides";
@@ -21,7 +21,8 @@ import { resolvePhoto } from "@/lib/photo-resolve";
 import { photoSlot, type PhotoSlotKey } from "@/lib/photo-slots";
 
 // Only the home hero uses this font; other routes must not preload it.
-const satisfy = Satisfy({ subsets: ["latin"], weight: "400", variable: "--font-satisfy" });
+// Self-hosted, see src/fonts/README.md.
+const satisfy = localFont({ src: "../../../fonts/satisfy-latin-400.woff2", weight: "400", variable: "--font-satisfy" });
 
 export const revalidate = 60;
 

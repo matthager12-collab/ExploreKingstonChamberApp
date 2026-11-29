@@ -35,6 +35,16 @@ export interface PanelDraft {
   /** Stored artwork pulled from the member's page, if any. */
   artworkRef: string | null;
   timeMissing: boolean;
+  /** An event already on the calendar that this suggestion looks like. */
+  similarTo?: PanelSimilar | null;
+}
+
+export interface PanelSimilar {
+  id: string;
+  title: string;
+  start: string;
+  rrule?: string;
+  status?: string;
 }
 
 type Api = {
@@ -78,6 +88,15 @@ function whenText(d: PanelDraft): string {
   return d.timeMissing ? fmtEventDate(d.start).split(" · ")[0] : fmtEventDate(d.start);
 }
 
+/** "Every week on Friday" or "Sat, Dec 6 · 7 pm" for the matched event. */
+function similarWhen(m: PanelSimilar): string {
+  if (m.rrule) {
+    const preset = rruleToPreset(m.rrule);
+    return preset ? describeRepeat(preset) : "Repeats";
+  }
+  return fmtEventDate(m.start);
+}
+
 function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
@@ -109,6 +128,9 @@ export function EventPagePanel({
   const withArtwork = (d: PanelDraft) => (d.artworkRef && artwork[d.id] !== false ? [d.artworkRef] : undefined);
   const [url, setUrl] = useState(initialPage?.url ?? "");
   const [times, setTimes] = useState<Record<string, string>>({});
+  // Suggestions the member said are NOT the matched existing event.
+  const [different, setDifferent] = useState<Record<string, boolean>>({});
+  const askDuplicate = (d: PanelDraft) => Boolean(d.similarTo) && !different[d.id];
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -165,7 +187,9 @@ export function EventPagePanel({
     void run(`d-${d.id}`, async () => {
       await call("POST", { action: "dismiss", draftId: d.id });
       setDrafts((prev) => prev.filter((x) => x.id !== d.id));
-      return `Dismissed "${d.title}".`;
+      return d.similarTo && !different[d.id]
+        ? `Dismissed "${d.title}" as a duplicate.`
+        : `Dismissed "${d.title}".`;
     });
   }
 
@@ -325,6 +349,35 @@ export function EventPagePanel({
                       </label>
                     </div>
                   )}
+                  {askDuplicate(d) && d.similarTo && (
+                    <div className="mt-2 rounded-lg border border-coral/40 bg-coral/5 p-3" role="group" aria-label={`Possible duplicate: ${d.title}`}>
+                      <p className="text-sm font-semibold text-primary-deep">Is this a duplicate?</p>
+                      <p className="mt-0.5 text-sm text-ink">
+                        It looks like <span className="font-semibold">{d.similarTo.title}</span> ({similarWhen(d.similarTo)})
+                        {d.similarTo.status === "pending" ? ", which is waiting for Chamber review." : ", which is already on the calendar."}
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          onClick={() => dismiss(d)}
+                          pending={busy === `d-${d.id}`}
+                          disabled={busy !== null || editing}
+                          aria-label={`Yes, ${d.title} is a duplicate. Dismiss it`}
+                        >
+                          Yes, dismiss it
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => setDifferent((prev) => ({ ...prev, [d.id]: true }))}
+                          disabled={busy !== null || editing}
+                          aria-label={`No, ${d.title} is a different event`}
+                        >
+                          No, it&apos;s a different event
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                   {d.timeMissing && (
                     <div className="mt-2">
                       <p className="text-sm text-ink-soft">No time on your page — add one before publishing</p>
@@ -340,6 +393,8 @@ export function EventPagePanel({
                     </div>
                   )}
                 </div>
+                {/* Until a possible duplicate is answered, there is no Publish. */}
+                {!askDuplicate(d) && (
                 <div className="flex shrink-0 gap-2">
                   <Button
                     type="button"
@@ -370,6 +425,7 @@ export function EventPagePanel({
                     Dismiss
                   </Button>
                 </div>
+                )}
               </li>
             ))}
           </ul>

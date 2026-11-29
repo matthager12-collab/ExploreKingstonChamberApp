@@ -206,6 +206,14 @@ export function describeRepeat(preset: RepeatPreset): string {
   return preset.until ? `${base}, through ${preset.until}` : base;
 }
 
+/** Any stored rule → its plain-language summary, or "Repeats" for a rule the
+ *  presets can't name (an ingested feed's BYSETPOS series, say). For badges
+ *  and labels, where something must always be said. */
+export function repeatSummary(rrule: string): string {
+  const preset = rruleToPreset(rrule);
+  return preset && preset.kind !== "none" ? describeRepeat(preset) : "Repeats";
+}
+
 /**
  * Is this stored rule one the presets can represent (and therefore one the
  * editor can round-trip)? The schema's gate on `rrule`.

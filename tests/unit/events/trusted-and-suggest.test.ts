@@ -155,36 +155,23 @@ describe("(e) trustedAutoPublish bypass — /api/portal/events", () => {
     expect(await openModerationFor(event.id)).toHaveLength(0);
   });
 
-  it("(d) the SAME org without the flag lands pending — the flag is the only bypass", async () => {
+  // Since 2026-11-29 member events never hold (Mat: only community events need
+  // the Chamber), so the flag no longer changes anything on this route.
+  it("an UNtrusted org's create and edit publish directly too", async () => {
     asMember(seedRestaurant.id);
     authState.trustedOrg = false;
     const res = await eventsPOST(
       jsonReq("/api/portal/events", "POST", { ...NEW_EVENT, title: "Untrusted Event" }),
     );
     const body = (await res.json()) as { event: { id: string }; pending?: boolean };
-    expect(body.pending).toBe(true);
-    expect((await getEventAdmin(body.event.id))?.status).toBe("pending");
-    expect(await openModerationFor(body.event.id)).toHaveLength(1);
-  });
-
-  it("(d) a non-trusted edit of a LIVE event leaves the live record unchanged (proposed revision held)", async () => {
-    asMember(seedRestaurant.id);
-    authState.trustedOrg = true;
-    const created = await eventsPOST(
-      jsonReq("/api/portal/events", "POST", { ...NEW_EVENT, title: "Goes Live First" }),
+    expect(body.pending).toBeUndefined();
+    expect((await getEventAdmin(body.event.id))?.status).toBe("live");
+    const edit = await eventsPOST(
+      jsonReq("/api/portal/events", "POST", { ...NEW_EVENT, id: body.event.id, title: "Retitled" }),
     );
-    const { event } = (await created.json()) as { event: { id: string } };
-    authState.trustedOrg = false;
-    const res = await eventsPOST(
-      jsonReq("/api/portal/events", "POST", {
-        ...NEW_EVENT,
-        id: event.id,
-        title: "Sneaky Unreviewed Retitle",
-      }),
-    );
-    expect(((await res.json()) as { pending?: boolean }).pending).toBe(true);
-    expect((await getEventAdmin(event.id))?.title).toBe("Goes Live First");
-    expect(await openModerationFor(event.id)).toHaveLength(1);
+    expect(((await edit.json()) as { pending?: boolean }).pending).toBeUndefined();
+    expect((await getEventAdmin(body.event.id))?.title).toBe("Retitled");
+    expect(await openModerationFor(body.event.id)).toHaveLength(0);
   });
 });
 
@@ -201,20 +188,16 @@ describe("(e) trustedAutoPublish bypass — /api/portal/org saveEvent", () => {
     },
   };
 
-  it("(d)+(e) create: pending without the flag, live with it — same route, same org", async () => {
+  it("create: live with or without the flag (member events never hold)", async () => {
     asMember(seedCharity.id);
-    authState.trustedOrg = false;
-    const held = await orgPOST(jsonReq("/api/portal/org", "POST", ORG_EVENT));
-    const heldBody = (await held.json()) as { event: { id: string }; pending?: boolean };
-    expect(heldBody.pending).toBe(true);
-    expect((await getEventAdmin(heldBody.event.id))?.status).toBe("pending");
-
-    authState.trustedOrg = true;
-    const direct = await orgPOST(jsonReq("/api/portal/org", "POST", ORG_EVENT));
-    const directBody = (await direct.json()) as { event: { id: string }; pending?: boolean };
-    expect(directBody.pending).toBeUndefined();
-    expect((await getEventAdmin(directBody.event.id))?.status).toBe("live");
-    expect(await auditRowsFor(directBody.event.id)).toBeGreaterThanOrEqual(1);
+    for (const trusted of [false, true]) {
+      authState.trustedOrg = trusted;
+      const res = await orgPOST(jsonReq("/api/portal/org", "POST", ORG_EVENT));
+      const body = (await res.json()) as { event: { id: string }; pending?: boolean };
+      expect(body.pending).toBeUndefined();
+      expect((await getEventAdmin(body.event.id))?.status).toBe("live");
+      expect(await auditRowsFor(body.event.id)).toBeGreaterThanOrEqual(1);
+    }
   });
 
   it("(e) edit: a trusted org's edit via the org route applies to the live record directly", async () => {

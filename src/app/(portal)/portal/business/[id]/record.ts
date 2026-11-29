@@ -76,7 +76,7 @@ export function introFor(record: BusinessRecord, user: SessionUser): string {
   if (record.kind === "restaurant") {
     return isAdmin
       ? "Everything below goes live the moment you save — the food pages, the open-now badge, the town calendar, and your syndication feed."
-      : reviewLine;
+      : "Listing edits are submitted for a quick Chamber review and go live once approved, usually within a couple of days. Events go on the town calendar the moment you save.";
   }
   if (record.kind === "lodging") {
     return isAdmin

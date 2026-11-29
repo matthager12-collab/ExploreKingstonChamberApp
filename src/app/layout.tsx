@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Outfit } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { ServiceWorkerClient } from "@/components/pwa";
 import { siteUrl } from "@/lib/site-url";
@@ -31,14 +31,16 @@ import { siteUrl } from "@/lib/site-url";
 // set them, the site's `flex-1` <main> depends on them, and they cost the kiosk
 // nothing: its stage is position:fixed and therefore out of flow entirely.
 
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+// Self-hosted (src/fonts/README.md): a build must not depend on reaching
+// Google Fonts. Same latin subsets and 400-700 range as before, as variable fonts.
+const inter = localFont({
+  src: "../fonts/inter-latin-wght.woff2",
+  weight: "400 700",
   variable: "--font-inter",
 });
-const outfit = Outfit({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const outfit = localFont({
+  src: "../fonts/outfit-latin-wght.woff2",
+  weight: "400 700",
   variable: "--font-outfit",
 });
 
