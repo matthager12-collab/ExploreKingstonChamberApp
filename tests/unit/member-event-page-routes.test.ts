@@ -42,6 +42,7 @@ vi.mock("@/lib/events/extract-page-events", () => ({
 import { GET, POST, PUT } from "@/app/api/portal/event-page/route";
 import { POST as cronPOST } from "@/app/api/events/member-pages/route";
 import { clearEventPage, saveEventPage } from "@/lib/stores/member-event-page-store";
+import { saveEvent } from "@/lib/stores/event-store";
 
 let tdb: TestDb;
 beforeAll(async () => {
@@ -123,6 +124,33 @@ describe("PUT", () => {
     const got = await (await GET(req("GET", undefined, `?ownerId=${a}`))).json();
     expect(got.page).toBeNull();
     expect(got.drafts.map((d: { title: string }) => d.title)).toEqual(["Keep me"]);
+  });
+});
+
+describe("possible duplicates", () => {
+  it("flags a suggestion that looks like an event already on the calendar", async () => {
+    const { a } = fresh();
+    asMember(a);
+    const soon = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
+    await saveEvent({
+      id: `jazz-${a}`,
+      title: "Jazz Night",
+      start: `${soon}T19:00:00-08:00`,
+      venue: "Here",
+      description: "",
+      category: "music",
+      organizer: "Here",
+      ownerId: a,
+    });
+    const later = new Date(Date.now() + 21 * 86_400_000).toISOString().slice(0, 10);
+    state.events = [ev("Jazz Night with the Trio", soon), ev("Pottery Class", later)];
+    await PUT(req("PUT", { ownerId: a, url: URL_A }));
+    const out = await (await POST(req("POST", { ownerId: a, action: "check" }))).json();
+    const byTitle = Object.fromEntries(
+      out.drafts.map((d: { title: string; similarTo: unknown }) => [d.title, d.similarTo]),
+    );
+    expect(byTitle["Jazz Night with the Trio"]).toMatchObject({ id: `jazz-${a}`, title: "Jazz Night" });
+    expect(byTitle["Pottery Class"]).toBeNull();
   });
 });
 

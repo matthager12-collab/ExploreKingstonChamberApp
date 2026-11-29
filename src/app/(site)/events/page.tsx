@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { EventCategory, EventItem } from "@/lib/types";
 import { attachmentKind, attachmentPublicUrl } from "@/lib/events/attachment-refs";
 import { normalizedToEventItem } from "@/lib/events/normalize";
+import { repeatSummary } from "@/lib/events/recurrence";
 import { getUnifiedEvents } from "@/lib/events/unified";
 import { getEvents } from "@/lib/stores/event-store";
 import { getUnifiedCalendarEnabled } from "@/lib/stores/unified-calendar-store";
@@ -91,7 +92,16 @@ function DateBlock({ iso }: { iso: string }) {
   );
 }
 
-function EventCard({ event, external }: { event: EventItem; external?: boolean }) {
+function EventCard({
+  event,
+  external,
+  repeat,
+}: {
+  event: EventItem;
+  external?: boolean;
+  /** The series' rule when this card is one date of a repeating event. */
+  repeat?: string;
+}) {
   return (
     <Card>
       <div className="flex gap-4">
@@ -102,6 +112,7 @@ function EventCard({ event, external }: { event: EventItem; external?: boolean }
             <Badge tone={categoryTone[event.category]}>
               {categoryLabel[event.category]}
             </Badge>
+            {repeat && <Badge tone="sand">↻ Repeats</Badge>}
           </div>
           <p className="mt-1 text-sm font-medium text-ink">
             {timeLabel(event)}
@@ -118,6 +129,9 @@ function EventCard({ event, external }: { event: EventItem; external?: boolean }
               </>
             )}
           </p>
+          {repeat && (
+            <p className="mt-1 text-sm font-medium text-tide-deep">{repeatSummary(repeat)}</p>
+          )}
           <p className="mt-2 text-sm text-ink-soft">{event.description}</p>
           {event.attachments && event.attachments.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-2">
@@ -190,14 +204,20 @@ export default async function EventsPage() {
   const copy = await getCopyOverrides();
   let events: EventItem[];
   const externalIds = new Set<string>();
+  // Card id → series rule, for the "Repeats" badge. Every date of an in-app
+  // series shares the series id, so one entry covers all its cards.
+  const repeats = new Map<string, string>();
   if (unified) {
     const merged = await getUnifiedEvents();
     events = merged.map(normalizedToEventItem);
     for (const n of merged) {
-      if (n.source !== "in-app") externalIds.add(normalizedToEventItem(n).id);
+      const id = normalizedToEventItem(n).id;
+      if (n.source !== "in-app") externalIds.add(id);
+      if (n.seriesRrule) repeats.set(id, n.seriesRrule);
     }
   } else {
     events = await getEvents();
+    for (const e of events) if (e.rrule) repeats.set(e.id, e.rrule);
   }
   const today = todayPacific();
   const upcoming = events
@@ -266,7 +286,12 @@ export default async function EventsPage() {
           weekendDates={weekendWindow}
         >
           {upcoming.map((event) => (
-            <EventCard key={event.id} event={event} external={externalIds.has(event.id)} />
+            <EventCard
+              key={event.id}
+              event={event}
+              external={externalIds.has(event.id)}
+              repeat={repeats.get(event.id)}
+            />
           ))}
         </EventsBrowser>
         </GoingCounts>

@@ -186,7 +186,7 @@ export function expandEvents(
       if (override) {
         consumedOverrides.add(override);
         const { rrule: _r, exdates: _x, recurrenceId: _id, ...rest } = override;
-        out.push({ ...rest, occurrenceKey: key });
+        out.push({ ...rest, occurrenceKey: key, seriesRrule: e.rrule });
         continue;
       }
 
@@ -200,6 +200,7 @@ export function expandEvents(
         startIso: e.allDay ? pacificDateKeyToMidnightIso(originalStartIso) : originalStartIso,
         endIso: occEndIso,
         occurrenceKey: key,
+        seriesRrule: e.rrule,
       });
     }
   }

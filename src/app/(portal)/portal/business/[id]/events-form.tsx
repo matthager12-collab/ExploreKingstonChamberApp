@@ -21,6 +21,7 @@ import {
 } from "@/components/portal/form";
 import { SaveMessage, useSave } from "@/components/portal/business-save";
 import { attachmentPublicUrl } from "@/lib/events/attachment-refs";
+import { repeatSummary } from "@/lib/events/recurrence";
 
 const CATEGORIES: EventCategory[] = [
   "festival",
@@ -257,10 +258,16 @@ export function EventsForm({
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-semibold text-primary-deep">{ev.title}</p>
                   <Badge tone="teal">{ev.category}</Badge>
+                  {ev.rrule && <Badge tone="coral">Repeats</Badge>}
                 </div>
                 <p className="mt-0.5 text-sm text-ink-soft">
-                  {fmtEventDate(ev.start)} · {ev.venue}
+                  {ev.rrule ? `Starts ${fmtEventDate(ev.start)}` : fmtEventDate(ev.start)} · {ev.venue}
                 </p>
+                {ev.rrule && (
+                  <p className="mt-0.5 text-sm font-medium text-ink">
+                    {repeatSummary(ev.rrule)}
+                  </p>
+                )}
               </div>
               <div className="flex shrink-0 gap-2">
                 <Button variant="ghost" type="button" onClick={() => editEvent(ev)}>

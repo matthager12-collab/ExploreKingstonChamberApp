@@ -15,6 +15,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { can, getSessionUser } from "@/lib/auth";
 import { deleteAttachment } from "@/lib/events/attachment-store";
 import { checkMemberEventPage } from "@/lib/events/member-page-check";
+import { similarForDrafts } from "@/lib/events/member-page-similar";
 import { parseMemberPageUrl } from "@/lib/events/member-page-fetch";
 import { checkRateLimit } from "@/lib/rate-limit";
 import {
@@ -33,6 +34,8 @@ const CHECK_INTERVAL_MS = 10 * 60_000;
 
 async function payload(ownerId: string) {
   const [page, drafts] = await Promise.all([getEventPage(ownerId), listNewDrafts(ownerId)]);
+  // "Is this already on the calendar?" — the panel asks before publishing.
+  const similar = await similarForDrafts(ownerId, drafts);
   return {
     page: page
       ? {
@@ -53,6 +56,7 @@ async function payload(ownerId: string) {
       ticketUrl: d.ticketUrl,
       artworkRef: d.artworkRef,
       timeMissing: d.timeMissing,
+      similarTo: similar.get(d.id) ?? null,
     })),
   };
 }
