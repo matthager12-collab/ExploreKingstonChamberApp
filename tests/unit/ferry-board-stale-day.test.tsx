@@ -17,7 +17,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
-import { FerryBoard, type FerryStatusPayload } from "@/app/(site)/ferry/ferry-board";
+import { FerryBoard, type FerryStatusPayload } from "@/app/(site)/ferry/(board)/ferry-board";
 import { NextFerries, type FerryStatus } from "@/components/next-ferries";
 import type { TerminalStatus } from "@/lib/types";
 

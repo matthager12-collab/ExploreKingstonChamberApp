@@ -47,7 +47,7 @@ const eslintConfig = defineConfig([
       "src/app/(admin)/admin/accounts/manager.tsx",
       "src/app/(admin)/admin/map/editor.tsx",
       "src/app/(admin)/admin/maps/editor.tsx",
-      "src/app/(site)/ferry/ferry-board.tsx",
+      "src/app/(site)/ferry/(board)/ferry-board.tsx",
       "src/app/(site)/(home)/page.tsx",
       "src/app/(site)/portal/nonprofit/\\[id\\]/editor.tsx",
       "src/app/(site)/webcams/webcam-grid.tsx",

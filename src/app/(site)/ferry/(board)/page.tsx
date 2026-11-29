@@ -10,7 +10,6 @@ import {
   Callout,
   Card,
   ExternalLink,
-  PageHeader,
   Section,
   mapDirectionsUrl,
 } from "@/components/ui";
@@ -26,19 +25,12 @@ import { walkOnRoundTripFare } from "@/lib/data/ferry-info";
 import { SAFETY_TOKEN_FALLBACKS } from "@/lib/i18n/safety-content";
 import { getFerryInfo, type FareRow } from "@/lib/stores/ferry-info-store";
 import { getWebcams } from "@/lib/stores/listing-stores";
-import {
-  assertPageVisible,
-  getEffectiveHiddenPaths,
-  HiddenPageBanner,
-} from "@/lib/page-visibility";
+import { assertPageVisible, getEffectiveHiddenPaths } from "@/lib/page-visibility";
 import { FerryBoard } from "./ferry-board";
 import { FerryVesselMap } from "@/components/ferry-vessel-map";
 import { FerryLineInfo } from "@/components/ferry-line-info";
-import { BoardingPassStatusCard } from "@/components/boarding-pass-status";
-import { getEffectiveBoardingPass } from "@/lib/stores/boarding-pass-store";
 import { Sr104TrafficMap } from "@/components/sr104-traffic-map";
 import { getSide } from "@/lib/side-server";
-import { SideSwitcher } from "@/components/side-switcher";
 import { getEmpiricalBusyness } from "@/lib/stores/ferry-observations";
 import { getFerryPredictionAccess } from "@/lib/stores/ferry-prediction-store";
 import { FerryBusyToday } from "@/components/ferry-busy-today";
@@ -83,12 +75,14 @@ function transitDirectionsUrl(destination: string): string {
 }
 
 export default async function FerryPage() {
-  const hiddenPreview = await assertPageVisible("/ferry");
+  // Also gated in ./layout.tsx (which runs first and renders the preview
+  // banner); kept here so every page under a hideable section carries a gate.
+  await assertPageVisible("/ferry");
   // getVesselLocations rides in the same Promise.all as everything else: it
   // has no data dependency on the other reads (its sole consumer is
   // <FerryVesselMap initial={vessels}/>), and awaiting it serially after this
   // block added a measured ~70-90ms to every dynamic /ferry render.
-  const [carFerry, kingston, edmonds, alerts, copy, ferryInfo, side, empirical, prediction, cams, hiddenPaths, vessels, boardingPass] =
+  const [carFerry, kingston, edmonds, alerts, copy, ferryInfo, side, empirical, prediction, cams, hiddenPaths, vessels] =
     await Promise.all([
       getTodaysSailings(),
       getTerminalStatus("kingston"),
@@ -102,7 +96,6 @@ export default async function FerryPage() {
       getWebcams(),
       getEffectiveHiddenPaths(),
       getVesselLocations(),
-      getEffectiveBoardingPass().catch(() => null),
     ]);
   const fastFerry = getFastFerrySailings();
   // The walk-on round trip is quoted mid-sentence further down, not just in the
@@ -122,29 +115,9 @@ export default async function FerryPage() {
 
   return (
     <>
-      {hiddenPreview && <HiddenPageBanner />}
-      {side === "edmonds" ? (
-        <PageHeader
-          eyebrow={copyText(copy, "ferry.header.edmonds.eyebrow")}
-          title={copyText(copy, "ferry.header.edmonds.title")}
-          intro={copyText(copy, "ferry.header.edmonds.intro")}
-        >
-          <div className="pt-4"><SideSwitcher side={side} tone="light" /></div>
-          <BoardingPassStatusCard key={serverNow} initial={boardingPass} checkedAt={serverNow} side={side} waitEstimate={kingston.waitEstimate}
-            navigation={{ pass: copyText(copy, "ferryLine.navButtonPass"), terminal: copyText(copy, "ferryLine.navButton") }} />
-        </PageHeader>
-      ) : (
-        <PageHeader
-          eyebrow={copyText(copy, "ferry.header.eyebrow")}
-          title={copyText(copy, "ferry.header.title")}
-          intro={copyText(copy, "ferry.header.intro")}
-        >
-          <div className="pt-4"><SideSwitcher side={side} tone="light" /></div>
-          <BoardingPassStatusCard key={serverNow} initial={boardingPass} checkedAt={serverNow} side={side} waitEstimate={kingston.waitEstimate}
-            navigation={{ pass: copyText(copy, "ferryLine.navButtonPass"), terminal: copyText(copy, "ferryLine.navButton") }} />
-        </PageHeader>
-      )}
-
+      {/* The header (eyebrow, title, intro, side switcher, boarding-pass
+          card) and the hidden-page banner render in ./layout.tsx, above this
+          segment's loading boundary, so they paint in the first HTML flush. */}
       {alerts.length > 0 && (
         <div className="mx-auto max-w-5xl px-4 pb-2">
           <Callout tone="coral" title="Service alerts right now">

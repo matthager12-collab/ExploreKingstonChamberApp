@@ -203,7 +203,7 @@ describe("Edmonds records never leak into the map stack", () => {
 
   it("/ferry cross-links the section by its anchor", () => {
     const ferry = readFileSync(
-      path.join(SRC_ROOT, "app", "(site)", "ferry", "page.tsx"),
+      path.join(SRC_ROOT, "app", "(site)", "ferry", "(board)", "page.tsx"),
       "utf8",
     );
     expect(ferry).toContain('href="/parking#edmonds"');

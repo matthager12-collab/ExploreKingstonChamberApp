@@ -1,5 +1,6 @@
-// Instant-navigation skeleton for the ferry segment (/ferry and /ferry/plan)
-// — the dead-click route: dynamic via cookies(), cold renders measured at
+// Instant-navigation skeleton for /ferry/plan. (/ferry has its own in
+// ../(board)/loading.tsx, below the layout that renders its header.) The
+// ferry segment is the dead-click route: dynamic via cookies(), cold renders measured at
 // 6.6-8.5s, and without a loading.tsx dynamic routes prefetch NOTHING, so a
 // nav tap showed zero feedback the whole time. See
 // src/components/route-loading-skeleton.tsx for the full placement rationale.
