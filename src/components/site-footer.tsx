@@ -114,9 +114,12 @@ export function SiteFooter({
       </div>
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-5xl flex-col gap-2 px-4 py-4 text-xs text-seaglass/80 sm:flex-row sm:items-center sm:justify-between">
-          <p>
-            <RichText tone="dark" text={copyText(copy, "footer.credit")} />
-          </p>
+          <div className="space-y-1">
+            <p>
+              <RichText tone="dark" text={copyText(copy, "footer.credit")} />
+            </p>
+            <p className="text-seaglass">{copyText(copy, "footer.volunteer")}</p>
+          </div>
           {/* Conspicuous on every page (MHMDA: notice linked from the home surface). */}
           <nav aria-label="Legal" className="flex gap-4">
             <Link href="/privacy" className="hover:underline">

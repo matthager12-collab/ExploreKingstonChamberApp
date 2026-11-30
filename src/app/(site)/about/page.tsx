@@ -155,6 +155,10 @@ export default async function AboutPage() {
             marina, guest moorage, and waterfront info.
           </li>
         </ul>
+        <p className="mt-4 text-sm text-ink-soft">
+          Explore Kingston was built by a volunteer, for the Kingston community. It&apos;s free and
+          ad-free.
+        </p>
       </Section>
 
       <Section title="For local businesses &amp; nonprofits">

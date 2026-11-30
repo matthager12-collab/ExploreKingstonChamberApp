@@ -1053,6 +1053,12 @@ export const COPY_BLOCKS = [
     // on every single page.
     fallback: "Built with the Greater Kingston Chamber of Commerce, which publishes [explorekingstonwa.com](https://explorekingstonwa.com). Ferry times come from WSDOT, the state transportation department. Always check boat times with Washington State Ferries before you travel.",
   },
+  {
+    key: "footer.volunteer",
+    page: "Footer",
+    label: "Volunteer-built line",
+    fallback: "Built by a volunteer, for the Kingston community.",
+  },
 
   // ---- E14: the EN+ES safety slice (FR-92) and the accessibility statement ----
   // The Spanish PAGE FURNITURE lives here so the Chamber can adjust a heading
