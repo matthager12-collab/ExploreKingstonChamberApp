@@ -174,6 +174,20 @@ export function rruleToPreset(rrule: string | undefined): RepeatPreset | null {
   return null;
 }
 
+/** The Pacific day a series' last date falls on or before (its UNTIL), or
+ *  null when the rule never ends. A COUNT-only rule also returns null: the
+ *  presets never write COUNT, and counting it out would need the `rrule`
+ *  package this module stays clear of, so such a series is treated as ongoing. */
+export function seriesLastDay(rrule: string): string | null {
+  const parts = new Map(
+    rrule
+      .replace(/^RRULE:/i, "")
+      .split(";")
+      .map((kv) => kv.split("=") as [string, string]),
+  );
+  return untilToPacificDate(parts.get("UNTIL")) ?? null;
+}
+
 /** RRULE UNTIL stamp → the Pacific calendar date a person would recognise. */
 function untilToPacificDate(until: string | undefined): string | undefined {
   if (!until) return undefined;
