@@ -156,8 +156,8 @@ export default async function AboutPage() {
           </li>
         </ul>
         <p className="mt-4 text-sm text-ink-soft">
-          Explore Kingston was built by Mathew Hager as a volunteer for the Kingston community.
-          It&apos;s free and ad-free.
+          Explore Kingston was built and maintained by Mathew Hager as a gift to the Kingston
+          community. It&apos;s free and ad-free.
         </p>
       </Section>
 

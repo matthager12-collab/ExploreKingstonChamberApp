@@ -1057,7 +1057,7 @@ export const COPY_BLOCKS = [
     key: "footer.volunteer",
     page: "Footer",
     label: "Volunteer-built line",
-    fallback: "Built by Mathew Hager as a volunteer for the Kingston community.",
+    fallback: "Built and maintained by Mathew Hager as a gift to the Kingston community.",
   },
 
   // ---- E14: the EN+ES safety slice (FR-92) and the accessibility statement ----
