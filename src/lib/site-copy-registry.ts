@@ -452,7 +452,7 @@ export const COPY_BLOCKS = [
     label: "Header intro",
     multiline: true,
     fallback:
-      "This site is a community project, built with the Greater Kingston Chamber of Commerce by people who live here. It's free to use and free of ads — no sponsored placements, no pay-to-rank listings. If it's on the site, it's because it's useful.",
+      "Explore Kingston is built and maintained by Mathew Hager as a gift to the Kingston community, together with the Greater Kingston Chamber of Commerce. It's free to use and free of ads — no sponsored placements, no pay-to-rank listings. If it's on the site, it's because it's useful.",
   },
   // ---- Component & structured text (added 2026-07-03) ----
   // Ferry line card

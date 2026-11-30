@@ -8,7 +8,7 @@ import { Callout, Card, ExternalLink, PageHeader, Section } from "@/components/u
 export const metadata: Metadata = {
   title: "About",
   description:
-    "Explore Kingston is a free, ad-free community project built with the Greater Kingston Chamber of Commerce — and an honest look at what we track and why.",
+    "Explore Kingston is a free, ad-free site built and maintained by Mathew Hager as a gift to the Kingston community, together with the Greater Kingston Chamber of Commerce — and an honest look at what we track and why.",
 };
 
 // Copy and visibility are admin-editable — refresh within a minute like the
@@ -155,10 +155,6 @@ export default async function AboutPage() {
             marina, guest moorage, and waterfront info.
           </li>
         </ul>
-        <p className="mt-4 text-sm text-ink-soft">
-          Explore Kingston was built and maintained by Mathew Hager as a gift to the Kingston
-          community. It&apos;s free and ad-free.
-        </p>
       </Section>
 
       <Section title="For local businesses &amp; nonprofits">
