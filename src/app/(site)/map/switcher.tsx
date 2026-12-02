@@ -3,8 +3,13 @@
 // Client-side view switcher for /map. FeatureMap is a client component and the
 // selection needs local state, so this thin wrapper owns the pill buttons and
 // swaps which view FeatureMap renders.
+//
+// Deep links: /map?view=<id> opens on that view (e.g. /map?view=trails). /trails
+// redirects there and is PRINTED on a QR code, so keep honouring `view`. It is
+// read on the client after mount, not via searchParams in the page, so /map
+// stays statically rendered. An unknown or unpublished id is ignored.
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { FeatureMap } from "@/components/feature-map";
 import { EditableText } from "@/lib/copy-context";
 
@@ -14,8 +19,18 @@ interface SwitcherView {
   description?: string;
 }
 
+// The query string never changes under a mounted page here, so there is nothing
+// to subscribe to; the server snapshot is null (no deep link during prerender).
+const noSubscribe = () => () => {};
+const readViewParam = () => new URLSearchParams(window.location.search).get("view");
+
 export function MapSwitcher({ views }: { views: SwitcherView[] }) {
-  const [selected, setSelected] = useState(views[0]?.id ?? "");
+  // null until the visitor taps a pill; until then the ?view= deep link (if it
+  // names a published view) wins over the first view.
+  const [picked, setSelected] = useState<string | null>(null);
+  const wanted = useSyncExternalStore(noSubscribe, readViewParam, () => null);
+  const linked = wanted && views.some((v) => v.id === wanted) ? wanted : null;
+  const selected = picked ?? linked ?? views[0]?.id ?? "";
   const active = views.find((v) => v.id === selected);
 
   if (views.length === 0) {

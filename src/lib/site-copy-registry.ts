@@ -365,34 +365,6 @@ export const COPY_BLOCKS = [
     fallback: "Need a restroom? Find the nearest one →",
   },
 
-  // ------------------------------------------------- /trails (printed QR)
-  {
-    key: "trails.header.eyebrow",
-    page: "Parks & trails",
-    label: "Header eyebrow",
-    fallback: "Get outside",
-  },
-  {
-    key: "trails.header.title",
-    page: "Parks & trails",
-    label: "Page title",
-    fallback: "Parks & trails",
-  },
-  {
-    key: "trails.header.intro",
-    page: "Parks & trails",
-    label: "Header intro",
-    multiline: true,
-    fallback:
-      "Parks, trails, and walks in and around Kingston. Tap a line or pin for what the Chamber knows about it.",
-  },
-  {
-    key: "trails.map.link",
-    page: "Parks & trails",
-    label: "Link to the full town map",
-    fallback: "See every Kingston map →",
-  },
-
   // -------------------------------------------------------------- /give
   {
     key: "give.header.eyebrow",

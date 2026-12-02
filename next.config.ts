@@ -28,6 +28,13 @@ const nextConfig: NextConfig = {
   // routes-manifest.json and the runtime router applies them ahead of the
   // static serve. Consequence: changing this needs a rebuild + redeploy, never
   // a Render restart (same class as the E09 "restart != env inject" lesson).
+  // Short links. /trails is PRINTED on a QR code: never remove or retarget it
+  // without a replacement. permanent: false (307) on purpose, so browsers do
+  // not cache the target and it can still be changed. The map switcher reads
+  // ?view= (src/app/(site)/map/switcher.tsx).
+  async redirects() {
+    return [{ source: "/trails", destination: "/map?view=trails", permanent: false }];
+  },
   async headers() {
     return [
       {
