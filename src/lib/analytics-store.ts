@@ -27,6 +27,7 @@
 
 import { appendAnalyticsEvent, readAnalyticsEvents } from "./db/append";
 import { applyKFloor } from "./privacy/k-floor";
+import { pacificMonth } from "./time";
 import { BELOW_K_BUCKET, BELOW_K_BUCKET_LABEL, K_FLOOR } from "./privacy/policy";
 
 // "dbip" (E10; renamed from "geolite2" on 2026-07-22 with the DB-IP swap):
@@ -287,6 +288,14 @@ export interface AnalyticsSummary {
   /** Pacific-time days, ascending. */
   byDay: { day: string; pageviews: number; outboundClicks: number; sessions: number }[];
   /**
+   * Pacific-time calendar months ("YYYY-MM"), ascending — the Chamber reports
+   * monthly. Visitor traffic only, same exclusions as every field above.
+   * `sessions` is distinct sessions IN THAT MONTH; a session that crosses
+   * midnight on the last day counts once in each month, so the monthly
+   * sessions can sum to slightly more than uniqueSessions.
+   */
+  byMonth: { month: string; pageviews: number; outboundClicks: number; sessions: number }[];
+  /**
    * Core Web Vitals from REAL visitors, one row per metric, in WEB_VITAL_SPECS
    * order. p75 is the Core Web Vitals reporting standard (not the mean — one
    * catastrophic load should not be averaged away, and the median hides the
@@ -407,6 +416,10 @@ export async function summarize(sinceIso?: string): Promise<AnalyticsSummary> {
     string,
     { pageviews: number; outboundClicks: number; sessions: Set<string> }
   >();
+  const byMonth = new Map<
+    string,
+    { pageviews: number; outboundClicks: number; sessions: Set<string> }
+  >();
 
   // Raw web-vital samples, kept as arrays because a percentile needs the whole
   // distribution — you cannot accumulate a p75 the way you accumulate a count.
@@ -515,6 +528,22 @@ export async function summarize(sinceIso?: string): Promise<AnalyticsSummary> {
     if (e.type === "outbound") dayEntry.outboundClicks++;
     dayEntry.sessions.add(e.sessionId);
     byDay.set(day, dayEntry);
+
+    let month: string;
+    try {
+      month = pacificMonth(e.ts);
+    } catch {
+      month = "unknown";
+    }
+    const monthEntry = byMonth.get(month) ?? {
+      pageviews: 0,
+      outboundClicks: 0,
+      sessions: new Set<string>(),
+    };
+    if (e.type === "pageview") monthEntry.pageviews++;
+    if (e.type === "outbound") monthEntry.outboundClicks++;
+    monthEntry.sessions.add(e.sessionId);
+    byMonth.set(month, monthEntry);
   }
 
   // K-floor (E11): applied HERE, inside summarize, so every consumer — the
@@ -588,6 +617,14 @@ export async function summarize(sinceIso?: string): Promise<AnalyticsSummary> {
         sessions: d.sessions.size,
       }))
       .sort((a, b) => a.day.localeCompare(b.day)),
+    byMonth: [...byMonth.entries()]
+      .map(([month, m]) => ({
+        month,
+        pageviews: m.pageviews,
+        outboundClicks: m.outboundClicks,
+        sessions: m.sessions.size,
+      }))
+      .sort((a, b) => a.month.localeCompare(b.month)),
     // One row per metric ALWAYS, even with zero samples — a missing row reads
     // as "we forgot to measure", whereas samples: 0 reads as "nobody has sent
     // one yet", which is the honest state right after this ships.

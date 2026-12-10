@@ -14,9 +14,11 @@ import {
   WEB_VITAL_SPECS,
   type AnalyticsSummary,
 } from "@/lib/analytics-store";
+import { buildMonthlyReport } from "@/lib/monthly-report";
 import { BELOW_K_BUCKET_LABEL, K_FLOOR } from "@/lib/privacy/policy";
 import { getAnalyticsBaseline } from "@/lib/stores/analytics-baseline-store";
 import { surveyStore } from "@/lib/survey-store";
+import { formatMonthLabel, pacificMonth } from "@/lib/time";
 import { Badge, Callout, Card, PageHeader, Section } from "@/components/ui";
 import { AnalyticsBaselineControl } from "./analytics-baseline-control";
 
@@ -129,6 +131,9 @@ export default async function AdminPage() {
   const since = baseline?.since ?? undefined;
   const [analytics, survey] = await Promise.all([summarize(since), surveyStore.summarize(since)]);
 
+  const monthly = buildMonthlyReport(analytics, survey);
+  const currentMonth = pacificMonth(new Date());
+
   const overnightPct =
     survey.total > 0 ? `${Math.round((survey.overnightCount / survey.total) * 100)}%` : "—";
 
@@ -202,6 +207,73 @@ export default async function AdminPage() {
             }
           />
         </div>
+      </Section>
+
+      <Section
+        title="Month by month"
+        subtitle="The same counts split by calendar month (Pacific time), newest first, for monthly reporting. Visits are browser sessions started that month."
+      >
+        <Card>
+          {monthly.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[40rem] text-sm">
+                <caption className="sr-only">Visitor and survey counts per month</caption>
+                <thead>
+                  <tr className="border-b border-sand text-left text-xs text-ink-soft">
+                    <th scope="col" className="py-2 pr-3 font-medium">Month</th>
+                    <th scope="col" className="py-2 pr-3 text-right font-medium">Visits</th>
+                    <th scope="col" className="py-2 pr-3 text-right font-medium">Pageviews</th>
+                    <th scope="col" className="py-2 pr-3 text-right font-medium">Outbound taps</th>
+                    <th scope="col" className="py-2 pr-3 text-right font-medium">Survey responses</th>
+                    <th scope="col" className="py-2 pr-3 text-right font-medium">From 50+ mi</th>
+                    <th scope="col" className="py-2 pr-3 text-right font-medium">Stayed overnight</th>
+                    <th scope="col" className="py-2 text-right font-medium">Lodging nights</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-sand tabular-nums">
+                  {monthly.map((m) => (
+                    <tr key={m.month}>
+                      <th scope="row" className="py-2 pr-3 text-left font-medium text-ink">
+                        {m.month === "unknown" ? "Unknown date" : formatMonthLabel(m.month)}
+                        {m.month === currentMonth && (
+                          <span className="ml-2 text-xs font-normal text-ink-soft">so far</span>
+                        )}
+                      </th>
+                      <td className="py-2 pr-3 text-right font-semibold text-sound-deep">{m.visits}</td>
+                      <td className="py-2 pr-3 text-right">{m.pageviews}</td>
+                      <td className="py-2 pr-3 text-right">{m.outboundClicks}</td>
+                      <td className="py-2 pr-3 text-right">{m.surveyResponses}</td>
+                      <td className="py-2 pr-3 text-right">{m.surveyFiftyPlus}</td>
+                      <td className="py-2 pr-3 text-right">{m.surveyOvernight}</td>
+                      <td className="py-2 text-right">{m.surveyLodgingNights}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <EmptyNote>No visits or survey responses recorded yet.</EmptyNote>
+          )}
+          <div className="mt-4 flex flex-wrap gap-3">
+            <a
+              href="/api/admin/analytics/monthly"
+              className="rounded-full bg-sound px-4 py-2 text-sm font-semibold text-white hover:bg-sound-deep"
+            >
+              ⤓ Download monthly CSV
+            </a>
+            <a
+              href="/api/admin/analytics/monthly?by=day"
+              className="rounded-full border border-sound px-4 py-2 text-sm font-semibold text-sound-deep hover:bg-sand"
+            >
+              ⤓ Download daily CSV
+            </a>
+          </div>
+          <p className="mt-2 text-xs text-ink-soft">
+            The daily file has one row per day with a month column, so it can be filtered to any
+            date range in Excel or Google Sheets. Both files use the same counting window as this
+            page.
+          </p>
+        </Card>
       </Section>
 
       <Section
