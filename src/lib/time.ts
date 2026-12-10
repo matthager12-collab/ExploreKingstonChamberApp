@@ -15,6 +15,25 @@ export function pacificDay(instant: string | number | Date): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(instant));
 }
 
+/**
+ * A Kingston calendar month as "YYYY-MM" — the reporting period the Chamber
+ * files on. Pacific, not UTC: an evening visit on the 31st belongs to that
+ * month, not the next one.
+ */
+export function pacificMonth(instant: string | number | Date): string {
+  return pacificDay(instant).slice(0, 7);
+}
+
+/** "2026-11" -> "November 2026". Returns the input unchanged if malformed. */
+export function formatMonthLabel(month: string): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(month);
+  if (!m) return month;
+  // Mid-month noon UTC is the same calendar month in every timezone.
+  return new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(
+    new Date(`${m[1]}-${m[2]}-15T12:00:00Z`),
+  );
+}
+
 /** Today's date in Kingston as "YYYY-MM-DD". */
 export function todayPacific(): string {
   return pacificDay(new Date());
