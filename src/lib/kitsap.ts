@@ -51,17 +51,32 @@ function addMinutes(dateStr: string, hhmm: string, minutes: number): string {
   return pacificWallTimeToISO(dateStr, `${hh}:${mm}`);
 }
 
+export interface FastFerrySchedule {
+  sailings: Sailing[];
+  live: boolean;
+  holiday?: "christmas" | "new-year" | "christmas-eve";
+}
+
 /**
  * Today's fast-ferry sailings from the bundled GTFS-derived schedule.
  * Empty on Sundays and on Saturdays outside the summer season.
  */
-export function getFastFerrySailings(): { sailings: Sailing[]; live: boolean } {
+export function getFastFerrySailings(): FastFerrySchedule {
   const { dow, month } = pacificParts();
   const today = todayPacific();
 
+  // Kitsap Transit's 2026 holiday calendar confirms regular AM service on
+  // Christmas Eve. Its two holiday pages disagree about the final PM trip.
+  if (today === "2026-12-25" || today === "2027-01-01") {
+    return { sailings: [], live: false, holiday: today === "2026-12-25" ? "christmas" : "new-year" };
+  }
+  const christmasEve = today === "2026-12-24";
   let fromKingston: string[] = [];
   let fromSeattle: string[] = [];
-  if (dow >= 1 && dow <= 5) {
+  if (christmasEve) {
+    fromKingston = WEEKDAY_FROM_KINGSTON.filter(time => time < "12:00");
+    fromSeattle = WEEKDAY_FROM_SEATTLE.filter(time => time < "12:00");
+  } else if (dow >= 1 && dow <= 5) {
     fromKingston = WEEKDAY_FROM_KINGSTON;
     fromSeattle = WEEKDAY_FROM_SEATTLE;
   } else if (dow === 6 && month >= 5 && month <= 9) {
@@ -78,6 +93,7 @@ export function getFastFerrySailings(): { sailings: Sailing[]; live: boolean } {
     }));
 
   return {
+    ...(christmasEve && { holiday: "christmas-eve" as const }),
     sailings: [...build(fromSeattle, "to-kingston"), ...build(fromKingston, "from-kingston")],
     live: false,
   };

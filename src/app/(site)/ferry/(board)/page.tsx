@@ -296,8 +296,9 @@ export default async function FerryPage() {
               {/* E14 plain-language pass: this is the sentence that decides whether
                   someone is stranded in Seattle. It ended on a nominalization
                   ("plan evening returns through Edmonds"). */}{" "}
-              The last weekday fast ferry home leaves Seattle at 6:45 pm. There are no later
-              boats, not even on big game nights. If you are coming back in the evening, go
+              {fastFerry.holiday
+                ? "Check the holiday service information under Next boats before planning your return."
+                : "On regular weekdays the last fast ferry home leaves Seattle at 6:45 pm."} If you are coming back in the evening, go
               through Edmonds instead.
             </li>
           </ul>
@@ -388,8 +389,7 @@ export default async function FerryPage() {
             <h3 className="text-lg font-semibold text-sound-deep">Fast ferry from Pier 50</h3>
             <p className="mt-2 text-sm text-ink-soft">
               Downtown to downtown in 39 minutes: $13 out, $2 back, kids free. Weekdays and summer
-              Saturdays only — no Sunday boats, and the last weekday departure from Seattle is
-              6:45 PM.
+              Saturdays only — no Sunday boats, and holidays can have reduced or suspended service.
             </p>
             <p className="mt-3 text-sm">
               <ExternalLink href={transitDirectionsUrl("Pier 50, 801 Alaskan Way, Seattle, WA")}>
