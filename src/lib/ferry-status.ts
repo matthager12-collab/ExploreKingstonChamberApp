@@ -14,7 +14,7 @@ import {
 } from "./wsf";
 import { getEffectiveBoardingPass } from "./stores/boarding-pass-store";
 import { recordSailingSpaceSnapshot } from "./stores/ferry-observations";
-import { getFastFerrySailings } from "./kitsap";
+import { type FastFerrySchedule, getFastFerrySailings } from "./kitsap";
 import type { Sailing, TerminalStatus } from "./types";
 
 export interface FerryStatusSnapshot {
@@ -28,7 +28,7 @@ export interface FerryStatusSnapshot {
    */
   generatedAt: string;
   carFerry: { sailings: Sailing[]; live: boolean };
-  fastFerry: { sailings: Sailing[]; live: boolean };
+  fastFerry: FastFerrySchedule;
   terminals: { kingston: TerminalStatus; edmonds: TerminalStatus };
   alerts: string[];
   delays: RouteDelays;

@@ -20,6 +20,7 @@ import "@testing-library/jest-dom/vitest";
 import { FerryBoard, type FerryStatusPayload } from "@/app/(site)/ferry/(board)/ferry-board";
 import { NextFerries, type FerryStatus } from "@/components/next-ferries";
 import type { TerminalStatus } from "@/lib/types";
+import { getFastFerrySailings } from "@/lib/kitsap";
 
 const DAY_MS = 24 * 60 * 60_000;
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -127,5 +128,47 @@ describe("NextFerries — day rollover", () => {
     );
     expect(screen.queryByText(/These times are from an earlier day/i)).not.toBeInTheDocument();
     expect(screen.queryByText("Times out of date")).not.toBeInTheDocument();
+  });
+});
+
+describe("Kingston–Seattle holiday service on the ferry board", () => {
+  function showBoard(instant: string) {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(instant));
+    const payload = boardPayload(Date.now());
+    payload.fastFerry = getFastFerrySailings();
+    render(<FerryBoard initial={payload} serverNow={instant} />);
+    return payload.fastFerry.sailings;
+  }
+
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ["2026-12-25T23:00:00-08:00", "December 25, 2026"],
+    ["2027-01-01T00:00:00-08:00", "January 1, 2027"],
+  ])("shows the closure for both directions and remaining lists on %s", (instant, date) => {
+    expect(showBoard(instant)).toEqual([]);
+    expect(screen.getAllByText(`No fast-ferry service on ${date}.`)).toHaveLength(4);
+  });
+
+  it("keeps Christmas Eve morning trips and directs afternoon riders to alerts", () => {
+    const sailings = showBoard("2026-12-24T17:00:00-08:00");
+    for (const direction of ["to-kingston", "from-kingston"]) {
+      const trips = sailings.filter(s => s.direction === direction);
+      expect(trips).toHaveLength(3);
+      expect(trips.every(s => s.departs.slice(11, 16) < "12:00")).toBe(true);
+    }
+    expect(screen.getByRole("link", { name: "Kitsap Transit rider alerts" })).toHaveAttribute(
+      "href", "https://www.kitsaptransit.com/rider-resources/alerts",
+    );
+    expect(screen.getAllByText("Check rider alerts for afternoon sailings.")).toHaveLength(4);
+  });
+
+  it.each(["2026-12-31", "2026-12-23"])("keeps regular evening service on %s", date => {
+    const sailings = showBoard(`${date}T22:00:00-08:00`);
+    expect(sailings).toHaveLength(12);
+    expect(sailings.some(s => s.direction === "to-kingston" && s.departs.includes("T18:45"))).toBe(true);
+    expect(sailings.some(s => s.direction === "from-kingston" && s.departs.includes("T17:55"))).toBe(true);
+    expect(screen.getAllByText("Done for today.").length).toBeGreaterThanOrEqual(4);
   });
 });

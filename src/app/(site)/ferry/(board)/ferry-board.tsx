@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { Sailing, TerminalStatus } from "@/lib/types";
+import type { FastFerrySchedule } from "@/lib/kitsap";
 import type { WaterSide } from "@/lib/side";
 import { isStaleDay, useWakeRefresh } from "@/lib/ferry-refresh";
 import { formatPacificDate, formatPacificTime } from "@/lib/time";
@@ -19,7 +20,7 @@ interface FeedState {
 
 export interface FerryStatusPayload {
   carFerry: FeedState;
-  fastFerry: FeedState;
+  fastFerry: FastFerrySchedule;
   terminals: { kingston: TerminalStatus; edmonds: TerminalStatus };
   alerts: string[];
 }
@@ -158,12 +159,14 @@ function DirectionColumn({
 }
 
 function RemainingList({
+  emptyNote = "Done for today.",
   label,
   sailings,
   staleDay,
 }: {
   label: string;
   sailings: Sailing[];
+  emptyNote?: string;
   staleDay: boolean;
 }) {
   return (
@@ -171,7 +174,7 @@ function RemainingList({
       <p className="text-xs font-semibold tracking-widest text-ink-soft uppercase">{label}</p>
       {sailings.length === 0 ? (
         <p className="mt-1 text-sm text-ink-soft">
-          {staleDay ? "Times out of date." : "Done for today."}
+          {staleDay ? "Times out of date." : emptyNote}
         </p>
       ) : (
         <ul className="mt-1 space-y-0.5 text-sm text-ink">
@@ -299,6 +302,12 @@ export function FerryBoard({
   const fastToSeattle = upcoming(data.fastFerry.sailings, "from-kingston", now);
   const fastToKingston = upcoming(data.fastFerry.sailings, "to-kingston", now);
   const fastRunsToday = data.fastFerry.sailings.length > 0;
+  const holiday = data.fastFerry.holiday;
+  const earlyEnd = holiday === "christmas-eve";
+  const closure = holiday === "christmas" ? "No fast-ferry service on December 25, 2026."
+    : holiday === "new-year" ? "No fast-ferry service on January 1, 2027." : undefined;
+  const fastEmpty = closure ?? (earlyEnd ? "Check rider alerts for afternoon sailings."
+    : fastRunsToday ? "Done for today." : "No fast-ferry service today.");
   // Dated from the CAR ferry alone: it runs every day, so an empty list there
   // is always a data problem, never a fact about the timetable. The fast ferry
   // has no Sunday service and no winter Saturdays, so an empty fastFerry array
@@ -424,20 +433,26 @@ export function FerryBoard({
           </h3>
           <Badge tone="sand">Published schedule</Badge>
         </div>
-        {fastRunsToday ? (
+        {earlyEnd && (
+          <p className="mt-4 text-ink-soft">
+            Service ends early in both directions on December 24. Only morning departures are listed.
+            Check <ExternalLink href="https://www.kitsaptransit.com/rider-resources/alerts">Kitsap Transit rider alerts</ExternalLink> for afternoon trips.
+          </p>
+        )}
+        {fastRunsToday || closure ? (
           <div className="mt-4 grid gap-6 sm:grid-cols-2">
             <DirectionColumn
               label="Kingston to Seattle (Pier 50)"
               sailings={fastToSeattle}
               now={now}
-              emptyNote="Done for today."
+              emptyNote={fastEmpty}
               staleDay={staleDay}
             />
             <DirectionColumn
               label="Seattle (Pier 50) to Kingston"
               sailings={fastToKingston}
               now={now}
-              emptyNote="Done for today."
+              emptyNote={fastEmpty}
               staleDay={staleDay}
             />
           </div>
@@ -465,8 +480,8 @@ export function FerryBoard({
         <div className="mt-4 grid gap-6 sm:grid-cols-2">
           <RemainingList label="Car ferry: Kingston to Edmonds" sailings={carToEdmonds} staleDay={staleDay} />
           <RemainingList label="Car ferry: Edmonds to Kingston" sailings={carToKingston} staleDay={staleDay} />
-          <RemainingList label="Fast ferry: Kingston to Seattle" sailings={fastToSeattle} staleDay={staleDay} />
-          <RemainingList label="Fast ferry: Seattle to Kingston" sailings={fastToKingston} staleDay={staleDay} />
+          <RemainingList label="Fast ferry: Kingston to Seattle" sailings={fastToSeattle} emptyNote={fastEmpty} staleDay={staleDay} />
+          <RemainingList label="Fast ferry: Seattle to Kingston" sailings={fastToKingston} emptyNote={fastEmpty} staleDay={staleDay} />
         </div>
       </details>
 
